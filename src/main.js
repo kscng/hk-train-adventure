@@ -57,7 +57,7 @@ const G = {
       tools([[mode.views[(mode.view + 1) % mode.views.length], () => mode.look()], drive && ['Skip ahead', () => mode.skip()], ['Map', home]])
     } else {
       const got = mode.goal.filter(g => (save.stamps[mode.key] || []).includes(g)).length; document.documentElement.style.setProperty('--line', mode.key === 'disney' ? '#F550A8' : '#1f8fc4'); b.textContent = mode.on ? mode.on.n : mode.key === 'disney' ? 'Disneyland 迪士尼樂園' : 'Ocean Park 海洋公園'; s.textContent = `${got} of ${mode.goal.length} stamps`
-      label = mode.on ? 'Get off' : mode.near ? (mode.near.exit || mode.near.show ? mode.near.verb : mode.near.pets ? 'Say hello to the animals' : `${mode.near.verb} ${mode.near.n}`) : ''; tools(mode.on ? [!mode.on.ride.dark && ['View', () => mode.outside = !mode.outside]] : [['Places', places], ['Map', home]])
+      label = mode.on ? 'Get off' : mode.near ? mode.near.label || (mode.near.exit || mode.near.show ? mode.near.verb : mode.near.pets ? 'Say hello to the animals' : `${mode.near.verb} ${mode.near.n}`) : ''; tools(mode.on ? [!mode.on.ride.dark && ['View', () => mode.outside = !mode.outside]] : [['Places', places], ['Map', home]])
     }
     const cab = tr && mode.view === 1; if (cab && (mode.i !== mode.end || mode.state === 'arrived')) label = ''; act.style.left = cab ? '26%' : ''; act.textContent = label; act.hidden = !label
   },

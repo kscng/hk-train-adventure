@@ -3,7 +3,7 @@ import { THREE, lambert, hash } from './world.js'
 import { canvasTex, collapse } from './nature.js'
 const O = new THREE.SphereGeometry(1, 15, 11), V = THREE
 let fur      // streaky fur, tinted by each animal's colour
-const hair = c => { fur ||= canvasTex(256, 256, (g, w) => { g.fillStyle = '#b9b9b9'; g.fillRect(0, 0, w, w); for (let i = 0; i < 5200; i++) { const x = hash(i) * w, y = hash(i + .3) * w, v = 120 + hash(i + .6) * 135 | 0; g.strokeStyle = `rgba(${v},${v},${v},.55)`; g.lineWidth = 1.1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (hash(i + .8) - .5) * 5, y + 9 + hash(i + .9) * 9); g.stroke() } }); return new V.MeshStandardMaterial({ color: c, map: fur, bumpMap: fur, bumpScale: 2.2, roughness: .82, envMapIntensity: .7 }) }
+export const hair = c => { fur ||= canvasTex(256, 256, (g, w) => { g.fillStyle = '#b9b9b9'; g.fillRect(0, 0, w, w); for (let i = 0; i < 5200; i++) { const x = hash(i) * w, y = hash(i + .3) * w, v = 120 + hash(i + .6) * 135 | 0; g.strokeStyle = `rgba(${v},${v},${v},.55)`; g.lineWidth = 1.1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (hash(i + .8) - .5) * 5, y + 9 + hash(i + .9) * 9); g.stroke() } }); return new V.MeshStandardMaterial({ color: c, map: fur, bumpMap: fur, bumpScale: 2.2, roughness: .82, envMapIntensity: .7 }) }
 export const ell = (g, m, x, y, z, a, b, c, rx = 0, rz = 0) => { const q = new V.Mesh(O, m); q.position.set(x, y, z); q.scale.set(a, b, c); q.rotation.set(rx, 0, rz); g.add(q); return q }
 const limb = (g, m, r0, r1, l) => { const q = new V.Mesh(new V.CylinderGeometry(r0, r1, l, 12).translate(0, -l / 2, 0), m); g.add(q); ell(g, m, 0, 0, 0, r0 * 1.06, r0 * 1.06, r0 * 1.06); ell(g, m, 0, -l, 0, r1 * 1.08, r1 * 1.08, r1 * 1.08) }
 const joint = (p, x, y, z) => { const j = new V.Group(); j.position.set(x, y, z); p.add(j); return j }
@@ -12,9 +12,9 @@ export function bake(j) { const own = j.children.filter(c => c.isMesh), sub = j.
 
 const COL = {}
 const colours = (k, f, s) => COL[k] ||= { fur: hair(f), skin: new V.MeshStandardMaterial({ color: s, roughness: .55, envMapIntensity: .6 }), eye: lambert('#3a1f10'), white: lambert('#e9dccb'), dark: lambert('#120d0c'), pink: lambert('#8a4a44') }
-// kind: gorilla, brown (a gorilla with brown fur) or monkey. sit: legs out in front.
+// kind: gorilla, brown (a gorilla with brown fur), monkey or golden (the golden snub-nosed monkey in panda.js). sit: legs out in front.
 export function ape(kind = 'gorilla', { sit, size = 1, dress } = {}) {
-  const mk = kind === 'monkey', M = mk ? colours('m', '#a9713c', '#d9a884') : kind === 'brown' ? colours('b', '#8f5834', '#5b4338') : colours('g', '#6a6666', '#3d3836')
+  const mk = kind === 'monkey' || kind === 'golden', M = kind === 'golden' ? colours('s', '#ffc255', '#6b4a30') : mk ? colours('m', '#a9713c', '#d9a884') : kind === 'brown' ? colours('b', '#8f5834', '#5b4338') : colours('g', '#6a6666', '#3d3836')
   const w = mk ? .58 : 1, L = mk ? .5 : 1, g = new V.Group(), hips = joint(g, 0, sit ? .24 : mk ? .6 : .56, 0), body = joint(hips, 0, 0, 0)
   if (mk) { ell(body, M.fur, 0, .3, 0, .2, .36, .17); ell(body, M.skin, 0, .28, -.06, .15, .27, .14); ell(body, M.fur, 0, .54, 0, .2, .14, .15) }
   else { ell(body, M.fur, 0, .3, 0, .41, .42, .36); ell(body, M.fur, 0, .2, -.1, .36, .33, .33); ell(body, M.fur, 0, .66, -.02, .46, .32, .34); ell(body, M.skin, 0, .7, -.17, .29, .15, .185); ell(body, M.fur, 0, .92, .02, .3, .18, .22) }
