@@ -33,7 +33,7 @@ function mats() {
     letters: std('#fff', .5, { map: letters, alphaTest: .4 }), nums: std('#fff', .7, { map: nums }), hedge: hedgeMat() }
 }
 // Shapes that everything here is made of, drawn flat on a wall at depth z of group g.
-function kit(g, M) {
+export function kit(g, M) {
   const k = {
     box: (m, x, y, w, h, z = 0, d = .6) => fr(g, M[m], x, y, z, w, h, d), poly: (m, p, x, y, z = .3, d = .15) => ext(g, M[m], p, d, x, y, z),
     tri: (m, x, y, w, h, z, d) => k.poly(m, h > 0 ? [[-w / 2, 0], [w / 2, 0], [0, h]] : [[0, h], [w / 2, 0], [-w / 2, 0]], x, y, z, d), dia: (m, x, y, w, h, z, d) => k.poly(m, [[0, -h / 2], [w / 2, 0], [0, h / 2], [-w / 2, 0]], x, y, z, d), arch: (m, x, y, w, h, z, d, r = w / 2) => k.poly(m, archPts(w, h, r), x, y, z, d),

@@ -8,6 +8,8 @@ import { takeSmall, SMALL_SPOT, bridgeLand, underBridge, noSmallTree, musicAt } 
 import { entrance, START, DOOR, X as GATE } from './entrance.js'
 import { pathRide, spinRide, indoorRide, animal } from './rides.js'
 import { smallCruise } from './cruise.js'
+import { takeHoney, HONEY_SPOT, noHoneyTree } from './honey.js'
+import { honeyRide } from './honeyride.js'
 const SKIP = /^動|Grizzly Gulch|Balinese|Marine Mammal|Garden of Joy|Meet Disney|Mascot|Tech Showcase|Sword|Liki|Rainforest Why|Theater in the Wild/
 const HOUSE = { disney: ['#f6d7c3', '#f9e6b3', '#cfe3ee', '#f3c6c9', '#d9e8cf', '#e9dcf2'], ocean: ['#f3ece0', '#dfe7ea', '#f0dcc4', '#d5e4da', '#e8e1ee'] }, ROOF = ['#4f7fae', '#c75f4c', '#5b9c86', '#d99a3d', '#8a6bb0']
 const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > z) !== (p[j + 1] > z) && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c }
@@ -32,7 +34,7 @@ export class Park {
   }
   shut(x, z, r) { for (let j = Math.round(z - r); j <= z + r; j++) for (let i = Math.round(x - r); i <= x + r; i++) if (Math.hypot(i - x, j - z) <= r + .5) this.mask[(Math.round(j + this.H / 2) * this.mw + Math.round(i + this.W / 2)) * 4] = 0 }
   tidy() {       // take away buildings that a ride runs through, and keep Disneyland low so the castle stands out
-    const d = this.d, on = []; if (this.key === 'disney') { this.pavilions = takePavilions(d); takeStation(d); takeMain(d); takeSmall(d) } for (const q of d.paths) if (q.k !== 'cable' && q.k !== 'funicular') for (let i = 0; i + 3 < q.p.length; i += 2) { const [a, b, c, e] = q.p.slice(i, i + 4), n = Math.ceil(Math.hypot(c - a, e - b) / 3); for (let k = 0; k < n; k++) on.push([a + (c - a) * k / n, b + (e - b) * k / n]) }
+    const d = this.d, on = []; if (this.key === 'disney') { this.pavilions = takePavilions(d); takeStation(d); takeMain(d); takeSmall(d); takeHoney(d) } for (const q of d.paths) if (q.k !== 'cable' && q.k !== 'funicular') for (let i = 0; i + 3 < q.p.length; i += 2) { const [a, b, c, e] = q.p.slice(i, i + 4), n = Math.ceil(Math.hypot(c - a, e - b) / 3); for (let k = 0; k < n; k++) on.push([a + (c - a) * k / n, b + (e - b) * k / n]) }
     for (const { k, n, p: [x, z] } of d.spots) if (/carousel|teacup|bumper|kiddie|wheel|drop_tower|ship|amusement/.test(k) || n === 'RC Racer') for (const [a, b] of [[0, 0], [7, 0], [-7, 0], [0, 7], [0, -7]]) on.push([x + a, z + b])
     d.buildings = d.buildings.filter(b => !on.some(([x, z]) => inPoly(b.p, x, z)))
     if (this.key === 'disney') for (const b of d.buildings) if (!b.tint && !/hotel|apartments|train/.test(b.k)) b.h = Math.min(b.h, 5 + hash(b.p[0]) * 4)
@@ -82,7 +84,7 @@ export class Park {
     const m = new THREE.Mesh(g, lambert('#fff', { vertexColors: true, side: 2 })); m.castShadow = m.receiveShadow = true; this.world.add(m)
   }
   trees() {
-    const at = [], t = this.d.trees; const keep = [[...this.d.exit, 22]], castle = this.d.spots.find(s => /Castle/.test(s.n)); if (castle) keep.push([...castle.p, 60]); const clear = (x, z) => !(this.key === 'disney' && x > 424 && x < 534 && z > -485 && z < -425) && !(this.key === 'disney' && (noTree(x, z) || noSmallTree(x, z))) && !(this.key === 'disney' && Math.abs(x - GATE) < 15 && z > -446 && z < -210) && !(this.key === 'disney' && Math.hypot(x - FOUNTAIN[0], z - FOUNTAIN[1]) < 47) && keep.every(([a, b, r]) => Math.hypot(x - a, z - b) > r); for (let i = 0; i < t.length; i += 2) at.push([t[i], t[i + 1]])
+    const at = [], t = this.d.trees; const keep = [[...this.d.exit, 22]], castle = this.d.spots.find(s => /Castle/.test(s.n)); if (castle) keep.push([...castle.p, 60]); const clear = (x, z) => !(this.key === 'disney' && x > 424 && x < 534 && z > -485 && z < -425) && !(this.key === 'disney' && (noTree(x, z) || noSmallTree(x, z) || noHoneyTree(x, z))) && !(this.key === 'disney' && Math.abs(x - GATE) < 15 && z > -446 && z < -210) && !(this.key === 'disney' && Math.hypot(x - FOUNTAIN[0], z - FOUNTAIN[1]) < 47) && keep.every(([a, b, r]) => Math.hypot(x - a, z - b) > r); for (let i = 0; i < t.length; i += 2) at.push([t[i], t[i + 1]])
     for (const a of this.d.areas) if (a.k === 'wood' || (a.k === 'grass' && hash(a.p[0]) < .5)) { const xs = a.p.filter((_, i) => i % 2 === 0), zs = a.p.filter((_, i) => i % 2), x0 = Math.max(-this.W / 2, Math.min(...xs)), x1 = Math.min(this.W / 2, Math.max(...xs)), z0 = Math.max(-this.H / 2, Math.min(...zs)), z1 = Math.min(this.H / 2, Math.max(...zs)), g = a.k === 'wood' ? Math.max(7, Math.sqrt((x1 - x0) * (z1 - z0) / 2500)) : 14
       for (let x = x0; x < x1; x += g) for (let z = z0; z < z1; z += g) { const X = x + hash(x + z * 3) * g, Z = z + hash(z + x * 5) * g; if (at.length < 8000 && inPoly(a.p, X, Z) && this.ok(X, Z)) at.push([X, Z]) } }
     const tracks = new Set(); for (const p of this.d.paths) if (p.k !== 'cable' && p.k !== 'funicular') for (let i = 0; i < p.p.length; i += 2) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) tracks.add((Math.round(p.p[i] / 5) + a) + ',' + (Math.round(p.p[i + 1] / 5) + b))
@@ -101,10 +103,10 @@ export class Park {
       if (SKIP.test(s.n) || names.has(s.n) || s.k === 'theme_area' || s.k === 'water_slide') continue; const [x, z] = s.p, seed = this.spots.length, r = clamp(s.r, 4.5, 10)
       const kind = s.n === 'RC Racer' ? 'pipe' : { carousel: 'carousel', teacup: 'teacup', bumper_car: 'teacup', kiddie_ride: 'carousel', swing_carousel: /Swing|Whirly/.test(s.n) ? 'swing' : 'flyer', big_wheel: 'wheel', drop_tower: 'drop', pirate_ship: 'ship', amusement_ride: 'teacup' }[s.k], inside = s.k === 'dark_ride' || s.k === 'game_installation' || s.n === 'Hyperspace Mountain'
       const o = { n: s.n.replace(/ - .*/, ''), zh: s.zh, verb: 'Visit' }
-      if (inside) { o.ride = this.key === 'disney' && /Small World/.test(s.n) ? smallCruise() : indoorRide(s.k !== 'dark_ride', seed); o.ride.group.visible = false; this.scene.add(o.ride.group); o.verb = 'Ride'; o.big = 1 }
+      if (inside) { o.ride = this.key === 'disney' && /Small World/.test(s.n) ? smallCruise() : /Winnie/.test(s.n) ? honeyRide() : indoorRide(s.k !== 'dark_ride', seed); o.ride.group.visible = false; this.scene.add(o.ride.group); o.verb = 'Ride'; o.big = 1 }
       else if (kind) { o.ride = spinRide(kind, r, seed); o.ride.group.position.set(x, this.height(x, z), z); this.world.add(o.ride.group); this.rides.push(o.ride); o.verb = 'Ride'; o.big = 1 }
       else if (s.k === 'animal' || /Animal/.test(s.n)) { o.verb = 'Meet'; o.pets = true; o.big = 1 } else if (/Castle/.test(s.n)) { o.verb = 'See fireworks'; o.show = true; o.big = 1 }
-      if (o.show) add(o, ...CASTLE_SPOT); else if (s.k === 'dark_ride' && /Small World/.test(s.n)) add(o, ...SMALL_SPOT); else if (s.n === 'Art of Animation') add(o, ...ART_SPOT); else add(o, x + (kind ? r + 3 : 0), z + (kind ? 2 : 0))
+      if (o.show) add(o, ...CASTLE_SPOT); else if (s.k === 'dark_ride' && /Small World/.test(s.n)) add(o, ...SMALL_SPOT); else if (/Winnie/.test(s.n)) add(o, ...HONEY_SPOT); else if (s.n === 'Art of Animation') add(o, ...ART_SPOT); else add(o, x + (kind ? r + 3 : 0), z + (kind ? 2 : 0))
       if (o.pets) { o.herd = []; for (let i = 0; i < 4; i++) { const a = animal(s.n), [px, pz] = this.free(o.x + Math.cos(i * 1.6) * 5, o.z + Math.sin(i * 1.6) * 5); a.position.set(px, this.height(px, pz), pz); a.rotation.y = hash(i + seed) * 6; a.home = [px, pz]; this.world.add(a); o.herd.push(a) } }
     }
     const post = lambert('#fff')

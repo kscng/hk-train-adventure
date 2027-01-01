@@ -1,7 +1,8 @@
 // Inside "It's a Small World": a slow boat through painted rooms, laid out from a ride video. All toys and dolls are our own designs.
+// `theme` swaps in another ride on dry land with the same building blocks (honeyride.js).
 // Everything is unlit with the light painted into the colours, so a whole room is one mesh. `put(s, side, off, …)` places things along the water.
 import { THREE, Path, sign, hash, clamp } from './world.js'
-const V = THREE, PI = Math.PI, NOM = 384, HALF = 2.4, BACK = 17, SPEED = 1.6
+const V = THREE, PI = Math.PI, HALF = 2.4, SPEED = 1.6
 const box = (a, b, c) => new V.BoxGeometry(a, b, c), cyl = (a, b, h, n = 14, open = false) => new V.CylinderGeometry(a, b, h, n, 1, open), ball = (r, w = 12, h = 8) => new V.SphereGeometry(r, w, h), cone = (r, h, n = 12) => new V.ConeGeometry(r, h, n), ringG = (r, t, n = 24) => new V.TorusGeometry(r, t, 5, n)
 const flat = (s, d = .14) => new V.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 9 })
 const thin = s => new V.ShapeGeometry(s, 5)      // one-sided look, a tenth of the points
@@ -25,18 +26,19 @@ const WEAR = {
   sari: [3, '#1a1414', '#f0478c', '#ffd257', ['veil', '#ffb13c']], temple: [2, '#1a1414', '#ffc53d', '#d3402f', ['spire', '#ffd257']], silkroad: [1, '#1a1414', '#e0304a', '#ffd257', ['buns', '#ffd257']], cheong: [1, '#1a1414', '#38b6c8', '#ffe9a8', ['buns', '#ff5d6c'], 1], kimono: [0, '#1a1414', '#f59ac0', '#7b3fb0', ['flower', '#ffffff']], hanbok: [0, '#1a1414', '#4fc08a', '#ff7fa8', ['buns', '#e2402f']], paddy: [1, '#1a1414', '#5fc9e8', '#ffffff', ['conical', '#e9cf8a'], 1],
   island: [2, '#1f1717', '#ff6fa5', '#ffe06a', ['lei', '#ffffff']], reef: [3, '#1f1717', '#3cc4d8', '#ff8f3f', ['lei', '#ffcf4a']], white1: [0, '#f0d9a0', '#ffffff', '#ffe3ef', ['bonnet', '#ffffff']], white2: [1, '#2a1f1f', '#ffffff', '#f6d98a', ['crown', '#f6d98a']], white3: [3, '#1a1414', '#ffffff', '#cfe6ff', ['flower', '#ffc9dd']], white4: [2, '#1a1414', '#ffffff', '#f6d98a', ['sombrero', '#ffffff'], 1], white5: [0, '#1a1414', '#ffffff', '#e8d3ff', ['buns', '#f6d98a']]
 }
-const ROOM = [     // name, start, back wall low / high, floor, light
+const SMALL = [     // name, start, back wall low / high, floor, light
   ['dock', 0, '#1c5a68', '#0c2238', '#1f8a80', '#eafff4'], ['waves', 22, '#101a3c', '#05070f', '#151226', '#fff4ea'], ['ice', 50, '#0a3fa8', '#040a2a', '#0d4fc0', '#c4e6ff'], ['europe', 78, '#2a1a5e', '#06061a', '#2a1440', '#fff0e0'],
   ['desert', 152, '#4a1f72', '#0a0620', '#5a2436', '#ffe0e8'], ['africa', 180, '#0c3a4a', '#03070f', '#0a2a34', '#fff2d0'], ['americas', 212, '#3a1a3e', '#08040e', '#4a1f20', '#ffe8cc'], ['asia', 256, '#15225e', '#05061a', '#241438', '#fff0e4'],
   ['pacific', 300, '#33101a', '#070408', '#2a0f1c', '#ffe6c8'], ['rain', 326, '#06123a', '#02040e', '#050d22', '#b8f0ff'], ['finale', 336, '#c98ab8', '#4a3a72', '#b9a0d8', '#fffaf0'], ['bye', 366, '#3b1f7a', '#0a0620', '#3a1f58', '#fff0ff']
 ]
 const Z = new V.Vector3(), Q = new V.Quaternion(), E = new V.Euler(), col = new V.Color()
 
-export function smallCruise() {
+export function smallCruise(theme = {}) {
+  const { rooms: ROOM = SMALL, nom: NOM = 384, back: BACK = 17, floor: FLOOR = .5, dry, shape = a => 58 + 5 * Math.sin(3 * a), ahead = [17, 62, 118, -24, -80] } = theme
   const g = new V.Group(), show = new V.Group(), glass = new V.Group(), pts = []
-  for (let i = 0; i < 40; i++) { const a = i / 40 * PI * 2, r = 58 + 5 * Math.sin(3 * a); pts.push(Math.cos(a) * r, Math.sin(a) * r) }
+  for (let i = 0; i < 40; i++) { const a = i / 40 * PI * 2, r = shape(a); pts.push(Math.cos(a) * r, Math.sin(a) * r) }
   const P = Path.from(pts, () => 0, .5, true), L = P.len, at = s => s * L / NOM, eye = new V.Object3D(), car = new V.Group(); eye.position.set(0, 2.1, .1); car.add(eye); g.add(car, show, glass)
-  let rooms, boats, water, s = 0, v = 0; const movers = [], pairs = []
+  let rooms, boats, water, own, s = 0, v = 0; const movers = [], pairs = []
 
   function build() {
     const lit = new V.MeshBasicMaterial({ vertexColors: true, side: 2, toneMapped: false }), dim = new V.MeshBasicMaterial({ vertexColors: true, side: 2, toneMapped: false, color: '#c4d0ea' })
@@ -54,7 +56,7 @@ export function smallCruise() {
       if (geo.index) for (const i of geo.index.array) bag.ix.push(b + i); else for (let i = 0; i < p.count; i++) bag.ix.push(b + i); geo.dispose()
     }
     const sub = (x, y, z, fn, r = [0, 0, 0], k = 1) => { const f = F.clone(); F.multiply(mat4(x, y, z, r, k)); fn(); F.copy(f) }
-    const put = (q, side, off, fn, turn = .6, y = .5) => { const o = P.pos(at(q)), d = P.dir(at(q)), cx = Math.cos(turn), sx = Math.sin(turn), fx = d.z * side * cx - d.x * sx, fz = -d.x * side * cx - d.z * sx; M.compose(new V.Vector3(o.x - d.z * off * side, y, o.z + d.x * off * side), Q.setFromEuler(E.set(0, Math.atan2(fx, fz), 0)), Z.set(1, 1, 1)); F.identity(); fn() }
+    const put = (q, side, off, fn, turn = .6, y = FLOOR) => { const o = P.pos(at(q)), d = P.dir(at(q)), cx = Math.cos(turn), sx = Math.sin(turn), fx = d.z * side * cx - d.x * sx, fz = -d.x * side * cx - d.z * sx; M.compose(new V.Vector3(o.x - d.z * off * side, y, o.z + d.x * off * side), Q.setFromEuler(E.set(0, Math.atan2(fx, fz), 0)), Z.set(1, 1, 1)); F.identity(); fn() }
     const across = (q, fn) => { const o = P.pos(at(q)), d = P.dir(at(q)); M.compose(new V.Vector3(o.x, 0, o.z), Q.setFromEuler(E.set(0, Math.atan2(-d.x, -d.z), 0)), Z.set(1, 1, 1)); F.identity(); fn() }
     const mover = (x, y, z, fn, anim) => {       // its own mesh, so it can move: anim(object, seconds)
       const w = new V.Matrix4().copy(M).multiply(F).multiply(mat4(x, y, z)), keep = [bag, M, F, base]; bag = newBag(); M = new V.Matrix4(); F = new V.Matrix4(); base = w.elements[13]; fn(); const geo = close(bag);[bag, M, F, base] = keep
@@ -225,6 +227,8 @@ export function smallCruise() {
         for (const [q, e] of [[370, -1], [376, -1], [374, 1]]) put(q, e, 10, () => { add(flat(ribbon(10, .9, 1), .1), '#e08af0', 0, 4.8, 0); add(flat(ribbon(9, .7, .6), .1), '#fff', .5, 4.5, .2) }, .3); put(372, 1, 8, () => sunny(0, 5.8, 0, .8, '#f2a02e', '#ffe08a')); put(378, 1, 7, () => mover(0, 5.4, 0, () => { add(flat(poly(0, .9, .6, 0, 0, -.9, -.6, 0), .08), '#3fd06a'); add(flat(poly(0, .5, .3, 0, 0, -.5, -.3, 0), .05), '#ffe06a', 0, 0, .08); add(flat(ribbon(1.8, .2, .25, 1), .04), '#c86af0', .1, -1.7, 0, { r: [0, 0, PI / 2] }) }, (o, t) => { o.rotation.z = Math.sin(t) * .25; o.position.y = Math.sin(t * .7) * .3 }))
       }
     }
+    const picture = (geo, draw, x, y, z, r = [0, 0, 0], W0 = 512, H0 = 640) => { if (!globalThis.document) return; const c = document.createElement('canvas'); c.width = W0; c.height = H0; draw(c.getContext('2d'), W0, H0); const tx = new V.CanvasTexture(c); tx.colorSpace = V.SRGBColorSpace; const m = new V.Mesh(geo, new V.MeshBasicMaterial({ map: tx, side: 2, toneMapped: false })); W.copy(M).multiply(F).multiply(mat4(x, y, z, r)).decompose(m.position, m.quaternion, m.scale); room.g.add(m) }
+    own = theme.make?.({ V, box, cyl, ball, cone, ringG, flat, thin, poly, petals, star, arch, hill, leaf, wave, ribbon, add, sub, put, across, mover, word, strip, picture, bloom, bits, beads, gate, stage })
     const hillOwl = () => flat(hill(1.3, 1.6), .16), bits2 = (x, h) => add(flat(poly(.05, .8, .55, .8, .55, 2.25, .05, 2.25), .03), '#ffd0e8'), beadsFlags = i => { for (let k = 0; k <= 22; k++) { const x = (k / 22 - .5) * 20, y = 7 - 1.4 * Math.cos(x / 20 * PI) + i % 2 * .4; add(flat(poly(-.2, 0, .2, 0, 0, -.55), .03), ['#ff6f5a', '#ffd84a', '#5fe0a0', '#5fb0ff', '#ff8fd0'][k % 5], x, y, 0, { glow: 1 }) } }
 
     const DRESS = {       // backdrop shape, its colours, flower colours
@@ -239,15 +243,16 @@ export function smallCruise() {
 
     rooms = ROOM.map(([name, q0, low, high, floor, tint], i) => {
       const q1 = ROOM[i + 1]?.[1] ?? NOM; room = { i, q0, q1, g: new V.Group(), m: new V.Group(), dolls: {}, move: [] }; bag = newBag(); light.set(tint)
-      for (const e of [-1, 1]) { strip(q0, q1, e * HALF, 0, e * HALF, .5, '#081448', '#1f4bb0'); strip(q0, q1, e * HALF, .5, e * 2.75, .55, '#2f62c4', '#16296a'); strip(q0, q1, e * 2.75, .5, e * 6.5, .5, floor, floor, 1); strip(q0, q1, e * 6.5, .5, e * BACK, .5, floor, low, 1); strip(q0, q1, e * BACK, .5, e * BACK, 13, low, '#090c1a', 1) }
-      room.scene = bag.p.length / 3; C[name](); dress(name, q0, q1)
+      for (const e of [-1, 1]) if (dry) { strip(q0, q1, 0, .01, e * 1.3, .01, '#1c1a22', '#1c1a22'); strip(q0, q1, e * .5, .03, e * .62, .03, '#8d8a94', '#8d8a94'); strip(q0, q1, e * 1.3, 0, e * 5, 0, floor, floor, 1); strip(q0, q1, e * 5, 0, e * BACK, 0, floor, low, 1); strip(q0, q1, e * BACK, 0, e * BACK, 13, low, high) } else { strip(q0, q1, e * HALF, 0, e * HALF, .5, '#081448', '#1f4bb0'); strip(q0, q1, e * HALF, .5, e * 2.75, .55, '#2f62c4', '#16296a'); strip(q0, q1, e * 2.75, .5, e * 6.5, .5, floor, floor, 1); strip(q0, q1, e * 6.5, .5, e * BACK, .5, floor, low, 1); strip(q0, q1, e * BACK, .5, e * BACK, 13, low, '#090c1a', 1) }
+      room.scene = bag.p.length / 3; if (own) own.rooms[name](q0, q1); else { C[name](); dress(name, q0, q1) }
       const geo = close(bag); room.verts = bag.p; room.g.add(new V.Mesh(geo, lit)); room.m.add(new V.Mesh(geo, dim))
       room.sets = Object.entries(room.dolls).map(([k, l]) => { if (!proto[k]) { const keep = [bag, M, F, base]; bag = newBag(); M = new V.Matrix4(); F = new V.Matrix4(); base = 5; const lk = light.clone(); light.set('#fff'); dollParts(k); light.copy(lk); proto[k] = close(bag);[bag, M, F, base] = keep } const a = new V.InstancedMesh(proto[k], lit, l.length), b = new V.InstancedMesh(proto[k], dim, l.length); b.instanceMatrix = a.instanceMatrix; l.forEach(([w], j) => a.setMatrixAt(j, w)); a.computeBoundingSphere(); a.boundingSphere.radius += 1; b.boundingSphere = a.boundingSphere; room.g.add(a); room.m.add(b); return [a, l] })
       show.add(room.g); glass.add(room.m); return room
-    }); glass.scale.y = -1
+    }); glass.scale.y = -1; glass.visible = !dry
     // boats: ours first, then the ones in front and behind
-    const hull = riders => { bag = newBag(); M = new V.Matrix4(); F = new V.Matrix4(); base = 1; light.set('#fff'); const c = '#f0cf9a', h = new V.Shape(); h.moveTo(-1.15, 3); h.lineTo(-1.25, -2.2); h.quadraticCurveTo(-.9, -3.2, 0, -3.3); h.quadraticCurveTo(.9, -3.2, 1.25, -2.2); h.lineTo(1.15, 3); add(new V.ExtrudeGeometry(h, { depth: .5, bevelEnabled: false }), c, 0, .55, 0, { r: [PI / 2, 0, 0] }); for (const e of [-1, 1]) { add(box(.14, .35, 4.8), '#ffe2b4', e * 1.14, .7, .55); add(box(.16, .06, 4.9), '#d8863a', e * 1.15, .9, .55) } add(box(2.2, .3, .7), '#ffe2b4', 0, .62, -2.35); add(box(2.3, .08, .12), '#d8b25a', 0, 1, -1.9); for (let i = 0; i < 4; i++) { add(box(2.1, .2, .5), '#d99a5a', 0, .62, -.85 + i * 1.15); add(box(2.1, .6, .12), c, 0, .95, -.55 + i * 1.15) } if (riders) for (let i = 0; i < 8; i++) { if (hash(i + riders) < .25) continue; const x = i % 2 ? .5 : -.5, z = -.85 + (i >> 1) * 1.15; add(new V.CapsuleGeometry(.22, .35, 3, 8), ['#3f7fe0', '#e8589a', '#ffcf4a', '#2fa46a', '#fff'][(i + riders) % 5], x, .98, z); add(ball(.18), K[(i * 3 + riders) % 5], x, 1.5, z - .02); add(ball(.19), ['#241a1a', '#5a3a22', '#1a1414'][i % 3], x, 1.55, z + .04) } return new V.Mesh(close(bag), lit) }
-    car.add(hull(0)); boats = [17, 62, 118, -24, -80].map((d, i) => { const b = hull(i + 1); g.add(b); return [b, d] })
+    const hull = riders => { bag = newBag(); M = new V.Matrix4(); F = new V.Matrix4(); base = 1; light.set('#fff'); if (own) { own.car(riders); return new V.Mesh(close(bag), lit) } const c = '#f0cf9a', h = new V.Shape(); h.moveTo(-1.15, 3); h.lineTo(-1.25, -2.2); h.quadraticCurveTo(-.9, -3.2, 0, -3.3); h.quadraticCurveTo(.9, -3.2, 1.25, -2.2); h.lineTo(1.15, 3); add(new V.ExtrudeGeometry(h, { depth: .5, bevelEnabled: false }), c, 0, .55, 0, { r: [PI / 2, 0, 0] }); for (const e of [-1, 1]) { add(box(.14, .35, 4.8), '#ffe2b4', e * 1.14, .7, .55); add(box(.16, .06, 4.9), '#d8863a', e * 1.15, .9, .55) } add(box(2.2, .3, .7), '#ffe2b4', 0, .62, -2.35); add(box(2.3, .08, .12), '#d8b25a', 0, 1, -1.9); for (let i = 0; i < 4; i++) { add(box(2.1, .2, .5), '#d99a5a', 0, .62, -.85 + i * 1.15); add(box(2.1, .6, .12), c, 0, .95, -.55 + i * 1.15) } if (riders) for (let i = 0; i < 8; i++) { if (hash(i + riders) < .25) continue; const x = i % 2 ? .5 : -.5, z = -.85 + (i >> 1) * 1.15; add(new V.CapsuleGeometry(.22, .35, 3, 8), ['#3f7fe0', '#e8589a', '#ffcf4a', '#2fa46a', '#fff'][(i + riders) % 5], x, .98, z); add(ball(.18), K[(i * 3 + riders) % 5], x, 1.5, z - .02); add(ball(.19), ['#241a1a', '#5a3a22', '#1a1414'][i % 3], x, 1.55, z + .04) } return new V.Mesh(close(bag), lit) }
+    car.add(hull(0)); boats = ahead.map((d, i) => { const b = hull(i + 1); g.add(b); return [b, d] })
+    if (dry) return
     // water: a thin dark skin over the mirrored room, with moving ripples
     const w = { p: [], uv: [], ix: [] }, k = Math.ceil(L / 1.5); for (let i = 0; i <= k; i++) { const o = P.pos(i / k * L), d = P.dir(i / k * L); for (const e of [-1, 1]) { w.p.push(o.x - d.z * HALF * e, 0, o.z + d.x * HALF * e); w.uv.push(e, i / k * L) } if (i < k) { const j = i * 2; w.ix.push(j, j + 1, j + 2, j + 1, j + 3, j + 2) } } const wg = new V.BufferGeometry(); wg.setAttribute('position', new V.Float32BufferAttribute(w.p, 3)); wg.setAttribute('uv', new V.Float32BufferAttribute(w.uv, 2)); wg.setIndex(w.ix)
     water = new V.ShaderMaterial({ transparent: true, side: 2, depthWrite: false, uniforms: { t: { value: 0 } }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: `varying vec2 u; uniform float t;
@@ -257,7 +262,7 @@ export function smallCruise() {
 
   const O = new V.Object3D(), R = new V.Matrix4()
   function draw(t) {
-    const q = s / L * NOM; P.place(car, s, 1, Math.sin(t * 1.3) * .02, Math.sin(t * .9) * .012); for (const [b, d] of boats) { P.place(b, s + d, 1, Math.sin(t * 1.2 + d) * .02, Math.sin(t + d) * .015); b.visible = Math.abs(d) < 70 } water.uniforms.t.value = t
+    const q = s / L * NOM; const [up = Math.sin(t * 1.3) * .02, roll = Math.sin(t * .9) * .012, yaw = 0] = own?.sway(q, t) || []; P.place(car, s, 1, up, roll); car.rotation.y += yaw; for (const [b, d] of boats) { P.place(b, s + d, 1, Math.sin(t * 1.2 + d) * .02, Math.sin(t + d) * .015); b.visible = Math.abs(d) < 70 } if (water) water.uniforms.t.value = t
     for (const r of rooms) {
       const away = [0, NOM, -NOM].reduce((m, k) => Math.min(m, Math.max(r.q0 + k - q, q - r.q1 - k, 0)), 1e9), on = away < 34; r.g.visible = r.m.visible = on; if (!on) continue
       for (const [a, b, f, p] of r.move) { f(a, t + p); b.position.copy(a.position); b.rotation.copy(a.rotation); b.scale.copy(a.scale) }
