@@ -107,4 +107,6 @@ try {
   const card = (t, sub, bg, f) => { const b = document.createElement('button'); b.className = 'trip'; b.style.background = bg; b.textContent = t; const s = document.createElement('small'); s.textContent = sub; b.append(s); b.onclick = f; $('#trips').append(b) }
   card('Train to Disneyland', 'From Sunny Bay, one stop', '#b92d79', () => travel('DIS', 'SUN')); card('Train to Ocean Park', 'From Admiralty, one stop', '#1a6f9e', () => travel('OCP', 'ADM')); card('Play in Disneyland', 'Skip the train', '#6b4aa0', () => enter('disney')); card('Play in Ocean Park', 'Skip the train', '#1f7a4d', () => enter('ocean'))
   home(); gl.setAnimationLoop(frame)
+  // Keep a copy for playing without internet. Not on localhost, where it would hide new changes (add ?offline to try it there).
+  if (navigator.serviceWorker && (!/^(localhost|127\.)/.test(location.hostname) || location.search === '?offline')) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => { $('#offline').textContent = 'Saved on this device: you can play without internet.' }).catch(e => console.warn('No offline copy', e))
 } catch (e) { console.error(e); $('#load').textContent = 'The map files did not load. Start the game with “npm start”, then reload.' }

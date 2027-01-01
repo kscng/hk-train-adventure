@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta name="robots" content="noindex">
 <meta charset="utf-8"><title>Hong Kong Train Adventure</title>
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="HK Train"><meta name="theme-color" content="#a9dcf2"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icons/180.png"><link rel="icon" href="icons/192.png">
 <style>
 :root{--ink:#1d2b36;--paper:#fffdf4;--sun:#ffc53d;--line:#c8202f;font-family:"Avenir Next","PingFang HK",system-ui,sans-serif;color:var(--ink)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%;overflow:hidden;background:#a9dcf2;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -25,7 +25,7 @@ h1{font-size:clamp(24px,4vw,40px);margin:0;line-height:1.1;text-wrap:balance}#ho
 </style></head><body>
 <canvas id="view"></canvas>
 <div id="hud" hidden><div id="board"><b></b><span></span></div><div id="tools"></div><div id="speed"><b>0</b> km/h<div></div></div><div id="stick"><i></i></div><canvas id="mini" width="380" height="380"></canvas><button id="act"></button><div id="pedals"><button id="brake">Brake</button><button id="go">GO</button></div><div id="toast" role="status"></div></div>
-<div id="home" hidden><header><div><h1>Where shall we go today?</h1><p id="where"></p></div><div><button class="soft" id="zoom"></button> <button class="soft" id="easy"></button> <button class="soft" id="voice"></button></div></header><div id="mapbox"><svg id="netmap" role="img" aria-label="Map of the MTR. Tap a station to go there."></svg></div><div id="trips"></div><footer>Map data © OpenStreetMap contributors. Terrain and station data © HKSAR Government. A home-made game, not connected with Disney, Ocean Park or MTR.</footer></div>
+<div id="home" hidden><header><div><h1>Where shall we go today?</h1><p id="where"></p></div><div><button class="soft" id="zoom"></button> <button class="soft" id="easy"></button> <button class="soft" id="voice"></button></div></header><div id="mapbox"><svg id="netmap" role="img" aria-label="Map of the MTR. Tap a station to go there."></svg></div><div id="trips"></div><footer><b id="offline"></b> Map data © OpenStreetMap contributors. Terrain and station data © HKSAR Government. A home-made game, not connected with Disney, Ocean Park or MTR.</footer></div>
 <div id="places" hidden><div><h2></h2><span id="count"></span><div id="list"></div><button class="soft" id="shut">Close</button></div></div>
 <div id="load">Getting the trains ready…</div>
 <script type="module" src="src/main.js"></script></body></html>

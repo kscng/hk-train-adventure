@@ -25,3 +25,5 @@ for (const r of mtr.routes) { const w = WAY[r.id]; let was = -1
     for (let i = 0; i + 3 < w.length; i += 2) { const [x, y, X, Y] = w.slice(i, i + 4), l = Math.hypot(X - x, Y - y); for (const [a, b] of [[q[0], q[1]], [q[3] ?? q[0], q[4] ?? q[1]]]) { const t = Math.max(0, Math.min(1, ((a - x) * (X - x) + (b - y) * (Y - y)) / l / l)), d = Math.hypot(x + (X - x) * t - a, y + (Y - y) * t - b); if (d < best) { best = d; at = run + t * l } } run += l }
     assert(best < 12, `${id} is ${best | 0} off ${r.id}`); assert(at > was, `${id} out of order on ${r.id}`); was = at } }
 console.log('ok start map')
+// The offline copy lists every file, in its newest version
+const o = await import('./tools/offline.js'); assert(o.old === o.fresh, 'run: npm run offline'); console.log('ok offline copy')
