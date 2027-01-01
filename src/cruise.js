@@ -34,7 +34,7 @@ const SMALL = [     // name, start, back wall low / high, floor, light
 const Z = new V.Vector3(), Q = new V.Quaternion(), E = new V.Euler(), col = new V.Color()
 
 export function smallCruise(theme = {}) {
-  const { rooms: ROOM = SMALL, nom: NOM = 384, back: BACK = 17, floor: FLOOR = .5, dry, shape = a => 58 + 5 * Math.sin(3 * a), ahead = [17, 62, 118, -24, -80] } = theme
+  const { rooms: ROOM = SMALL, nom: NOM = 384, back: BACK = 17, floor: FLOOR = .5, dry, shape = a => 58 + 5 * Math.sin(3 * a), ahead = [17, 62, 118, -24, -80], pace = () => SPEED } = theme
   const g = new V.Group(), show = new V.Group(), glass = new V.Group(), pts = []
   for (let i = 0; i < 40; i++) { const a = i / 40 * PI * 2, r = shape(a); pts.push(Math.cos(a) * r, Math.sin(a) * r) }
   const P = Path.from(pts, () => 0, .5, true), L = P.len, at = s => s * L / NOM, eye = new V.Object3D(), car = new V.Group(); eye.position.set(0, 2.1, .1); car.add(eye); g.add(car, show, glass)
@@ -48,9 +48,9 @@ export function smallCruise(theme = {}) {
     const mat4 = (x, y, z, r = [0, 0, 0], k = 1) => new V.Matrix4().compose(new V.Vector3(x, y, z), new V.Quaternion().setFromEuler(new V.Euler(...r)), Array.isArray(k) ? new V.Vector3(...k) : new V.Vector3(k, k, k))
     // o: r rotation, s scale, glow = no shading
     const add = (geo, c, x = 0, y = 0, z = 0, o = {}) => {
-      T.copy(F).multiply(mat4(x, y, z, o.r, o.s)); W.copy(M).multiply(T); N.getNormalMatrix(T); const p = geo.attributes.position, q = geo.attributes.normal, b = bag.p.length / 3; col.set(c)
+      T.copy(F).multiply(mat4(x, y, z, o.r, o.s)); W.copy(M).multiply(T); N.getNormalMatrix(T); const p = geo.attributes.position, q = geo.attributes.normal, own = geo.attributes.color, b = bag.p.length / 3, tone = new V.Color(c)
       for (let i = 0; i < p.count; i++) {
-        a.fromBufferAttribute(p, i).applyMatrix4(W); bag.p.push(a.x, a.y, a.z); n.fromBufferAttribute(q, i).applyMatrix3(N).normalize(); const h = clamp((a.y + base - .3) / 2.6, 0, 1), k = o.glow ? 1 : (.42 + .62 * Math.max(0, n.dot(LT))) * (.5 + .5 * h)
+        own ? col.fromBufferAttribute(own, i).multiply(tone) : col.copy(tone); a.fromBufferAttribute(p, i).applyMatrix4(W); bag.p.push(a.x, a.y, a.z); n.fromBufferAttribute(q, i).applyMatrix3(N).normalize(); const h = clamp((a.y + base - .3) / 2.6, 0, 1), k = o.glow ? 1 : (.42 + .62 * Math.max(0, n.dot(LT))) * (.5 + .5 * h)
         bag.c.push(Math.min(1, col.r * k * (o.glow ? 1 : light.r)), Math.min(1, col.g * k * (o.glow ? 1 : light.g)), Math.min(1, col.b * k * (o.glow ? 1 : light.b)))
       }
       if (geo.index) for (const i of geo.index.array) bag.ix.push(b + i); else for (let i = 0; i < p.count; i++) bag.ix.push(b + i); geo.dispose()
@@ -227,7 +227,7 @@ export function smallCruise(theme = {}) {
         for (const [q, e] of [[370, -1], [376, -1], [374, 1]]) put(q, e, 10, () => { add(flat(ribbon(10, .9, 1), .1), '#e08af0', 0, 4.8, 0); add(flat(ribbon(9, .7, .6), .1), '#fff', .5, 4.5, .2) }, .3); put(372, 1, 8, () => sunny(0, 5.8, 0, .8, '#f2a02e', '#ffe08a')); put(378, 1, 7, () => mover(0, 5.4, 0, () => { add(flat(poly(0, .9, .6, 0, 0, -.9, -.6, 0), .08), '#3fd06a'); add(flat(poly(0, .5, .3, 0, 0, -.5, -.3, 0), .05), '#ffe06a', 0, 0, .08); add(flat(ribbon(1.8, .2, .25, 1), .04), '#c86af0', .1, -1.7, 0, { r: [0, 0, PI / 2] }) }, (o, t) => { o.rotation.z = Math.sin(t) * .25; o.position.y = Math.sin(t * .7) * .3 }))
       }
     }
-    const picture = (geo, draw, x, y, z, r = [0, 0, 0], W0 = 512, H0 = 640) => { if (!globalThis.document) return; const c = document.createElement('canvas'); c.width = W0; c.height = H0; draw(c.getContext('2d'), W0, H0); const tx = new V.CanvasTexture(c); tx.colorSpace = V.SRGBColorSpace; const m = new V.Mesh(geo, new V.MeshBasicMaterial({ map: tx, side: 2, toneMapped: false })); W.copy(M).multiply(F).multiply(mat4(x, y, z, r)).decompose(m.position, m.quaternion, m.scale); room.g.add(m) }
+    const picture = (geo, draw, x, y, z, r = [0, 0, 0], W0 = 512, H0 = 640) => { if (!globalThis.document) return; const c = document.createElement('canvas'); c.width = W0; c.height = H0; draw(c.getContext('2d'), W0, H0); const tx = new V.CanvasTexture(c); tx.colorSpace = V.SRGBColorSpace; const m = new V.Mesh(geo, new V.MeshBasicMaterial({ map: tx, side: 2, toneMapped: false })); W.copy(M).multiply(F).multiply(mat4(x, y, z, r)).decompose(m.position, m.quaternion, m.scale); room.g.add(m) ; return m }
     own = theme.make?.({ V, box, cyl, ball, cone, ringG, flat, thin, poly, petals, star, arch, hill, leaf, wave, ribbon, add, sub, put, across, mover, word, strip, picture, bloom, bits, beads, gate, stage })
     const hillOwl = () => flat(hill(1.3, 1.6), .16), bits2 = (x, h) => add(flat(poly(.05, .8, .55, .8, .55, 2.25, .05, 2.25), .03), '#ffd0e8'), beadsFlags = i => { for (let k = 0; k <= 22; k++) { const x = (k / 22 - .5) * 20, y = 7 - 1.4 * Math.cos(x / 20 * PI) + i % 2 * .4; add(flat(poly(-.2, 0, .2, 0, 0, -.55), .03), ['#ff6f5a', '#ffd84a', '#5fe0a0', '#5fb0ff', '#ff8fd0'][k % 5], x, y, 0, { glow: 1 }) } }
 
@@ -270,8 +270,8 @@ export function smallCruise(theme = {}) {
     }
   }
   return {
-    group: g, eye, dark: true, indoor: true, kind: 'indoor', path: P, get rooms() { return rooms }, boat: car, at(q) { s = at(q) },
+    group: g, eye, dark: true, indoor: true, kind: 'indoor', path: P, get rooms() { return rooms }, boat: car, get q() { return s / L * NOM }, at(q) { s = q * L / NOM },
     start() { if (!rooms) build(); s = 0; v = 0; draw(0) },      // built on the first ride, so the park still opens quickly
-    update(dt, riding) { if (!riding) return false; v += (SPEED - v) * Math.min(1, dt); s += v * dt; draw(performance.now() / 1000); return s >= L - .5 }
+    update(dt, riding) { if (!riding) return false; v += (pace(s / L * NOM) - v) * Math.min(1, dt); s += v * dt; draw(performance.now() / 1000); return s >= L - .5 }
   }
 }

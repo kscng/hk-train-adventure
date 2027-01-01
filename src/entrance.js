@@ -7,6 +7,7 @@ import { parkFront } from './station.js'
 import { mainStreet } from './mainstreet.js'
 import { smallWorld } from './smallworld.js'
 import { honeyCorner } from './honey.js'
+import { manor } from './manor.js'
 import { resortFront } from './resortstation.js'
 export const X = 534.4, ARCH = -403, START = [X, -418], DOOR = [507, -434], K = 1.3
 const std = (color, roughness = .5, o) => new THREE.MeshStandardMaterial({ color, roughness, ...o })
@@ -104,6 +105,6 @@ export function entrance(park) {
   const tall = []; for (const s of [-1, 1]) { tall.push([X + s * 8.9, -396, 1.25], [X + s * 16, -398, 1.3], [X + s * 23, -397, 1.15], [X + s * 30, -404, 1.25]); for (let i = 0; i < 7; i++) tall.push([X + s * 11.8, -388 + i * 15.3, .95 + hash(i + s) * .15]) }
   const folk = new THREE.Group(); [[-3.6, -410, '#26262b', 1], [5.4, -407, '#39424e', 2], [8.6, -413, '#62c04a', .4], [9.5, -413.4, '#f3f3f3', 3.6], [13, -408, '#e9e4ea', 2.4, 1], [-15, -411, '#c9554a', 1], [-14.2, -411.6, '#e6c35a', 4, 0, .68], [-7, -424, '#4b7fc0', .2], [17, -419, '#a85b6f', 5], [1.5, -392, '#dd8b45', 3.1], [-2.6, -380, '#7c5bb0', .3], [-1.8, -380, '#f0f0f0', .2, 0, .68]].forEach(([x, z, c, r, um, s]) => { const p = park.person(c, s || 1); p.position.set(X + x, y, z); p.rotation.y = r; if (um) { part(p, new THREE.ConeGeometry(.72, .34, 12, 1, true), '#e0508a', .2, 2.25, 0, { side: 2 }); part(p, new THREE.CylinderGeometry(.015, .015, 1.1, 5), '#444', .2, 1.75, 0) } folk.add(p) })
   const mats = new Map(); folk.traverse(o => { if (o.isMesh) { const k = o.material.color.getHexString() + o.material.side; mats.has(k) || mats.set(k, o.material); o.material = mats.get(k) } })
-  g.add(a, resortFront(park), f.group, st.group, ms.group, sw.group, honeyCorner(park), paving(park), avenue(park, block), palms(tall, park.land), collapse(folk)); park.world.add(g)
+  g.add(a, resortFront(park), f.group, st.group, ms.group, sw.group, honeyCorner(park), manor(park), paving(park), avenue(park, block), palms(tall, park.land), collapse(folk)); park.world.add(g)
   return { group: g, update(t, cam) { a.flags.forEach((m, i) => { m.rotation.y = Math.sin(t * 2.1 + i) * .35 + .15; m.scale.y = 1 + Math.sin(t * 5 + i * 2) * .06 }); if (Math.hypot(cam.x - F[0], cam.z - F[1]) < 260) f.flow(t); st.update(t); sw.update(t, cam) } }
 }
