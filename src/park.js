@@ -9,6 +9,8 @@ import { entrance, START, DOOR, X as GATE } from './entrance.js'
 import { pathRide, spinRide, indoorRide, animal } from './rides.js'
 import { smallCruise } from './cruise.js'
 import { takeHoney, HONEY_SPOT, noHoneyTree } from './honey.js'
+import { takeJungle, ground as fineGround, jungle, noJungleTree, underDock } from './jungle.js'
+import { X0, X1, Z0, Z1, DOCK_Y } from './river.js'
 import { honeyRide } from './honeyride.js'
 const SKIP = /^動|Grizzly Gulch|Balinese|Marine Mammal|Garden of Joy|Meet Disney|Mascot|Tech Showcase|Sword|Liki|Rainforest Why|Theater in the Wild/
 const HOUSE = { disney: ['#f6d7c3', '#f9e6b3', '#cfe3ee', '#f3c6c9', '#d9e8cf', '#e9dcf2'], ocean: ['#f3ece0', '#dfe7ea', '#f0dcc4', '#d5e4da', '#e8e1ee'] }, ROOF = ['#4f7fae', '#c75f4c', '#5b9c86', '#d99a3d', '#8a6bb0']
@@ -29,12 +31,13 @@ export class Park {
     if (this.gate) { this.me.position.set(START[0], 9, START[1]); this.yaw = Math.PI; this.face = Math.PI; this.pitch = .03; this.zoom = 8 }
   }
   height(x, z) {
+    if (this.river?.has(x, z)) return this.river.at(x, z)
     const { w, h, step, heights: H } = this.d, u = clamp((x + this.W / 2) / step, 0, w - 1.001), v = clamp((z + this.H / 2) / step, 0, h - 1.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * w + i
     return ((H[k] * (1 - a) + H[k + 1] * a) * (1 - b) + (H[k + w] * (1 - a) + H[k + w + 1] * a) * b) / 10
   }
   shut(x, z, r) { for (let j = Math.round(z - r); j <= z + r; j++) for (let i = Math.round(x - r); i <= x + r; i++) if (Math.hypot(i - x, j - z) <= r + .5) this.mask[(Math.round(j + this.H / 2) * this.mw + Math.round(i + this.W / 2)) * 4] = 0 }
   tidy() {       // take away buildings that a ride runs through, and keep Disneyland low so the castle stands out
-    const d = this.d, on = []; if (this.key === 'disney') { this.pavilions = takePavilions(d); takeStation(d); takeMain(d); takeSmall(d); takeHoney(d) } for (const q of d.paths) if (q.k !== 'cable' && q.k !== 'funicular') for (let i = 0; i + 3 < q.p.length; i += 2) { const [a, b, c, e] = q.p.slice(i, i + 4), n = Math.ceil(Math.hypot(c - a, e - b) / 3); for (let k = 0; k < n; k++) on.push([a + (c - a) * k / n, b + (e - b) * k / n]) }
+    const d = this.d, on = []; if (this.key === 'disney') { this.pavilions = takePavilions(d); takeStation(d); takeMain(d); takeSmall(d); takeHoney(d); this.river = takeJungle(d, (x, z) => this.height(x, z)) } for (const q of d.paths) if (q.k !== 'cable' && q.k !== 'funicular') for (let i = 0; i + 3 < q.p.length; i += 2) { const [a, b, c, e] = q.p.slice(i, i + 4), n = Math.ceil(Math.hypot(c - a, e - b) / 3); for (let k = 0; k < n; k++) on.push([a + (c - a) * k / n, b + (e - b) * k / n]) }
     for (const { k, n, p: [x, z] } of d.spots) if (/carousel|teacup|bumper|kiddie|wheel|drop_tower|ship|amusement/.test(k) || n === 'RC Racer') for (const [a, b] of [[0, 0], [7, 0], [-7, 0], [0, 7], [0, -7]]) on.push([x + a, z + b])
     d.buildings = d.buildings.filter(b => !on.some(([x, z]) => inPoly(b.p, x, z)))
     if (this.key === 'disney') for (const b of d.buildings) if (!b.tint && !/hotel|apartments|train/.test(b.k)) b.h = Math.min(b.h, 5 + hash(b.p[0]) * 4)
@@ -57,14 +60,14 @@ export class Park {
     { const c = d.buildings.find(b => b.n === 'Castle'); if (c) { poly(q, c.p, 1); q.fillStyle = '#000'; q.fill() } }
     this.mask = q.getImageData(0, 0, m.width, m.height).data; this.mw = m.width; this.mh = m.height; this.map = c; this.mapk = k
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
-    const geo = new THREE.PlaneGeometry(W, H, d.w - 1, d.h - 1).rotateX(-Math.PI / 2), p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const e = i % d.w === 0 || i % d.w === d.w - 1 || i < d.w || i >= p.count - d.w; p.setY(i, e ? -12 : d.heights[i] < 6 ? -3 : d.heights[i] / 10) } geo.computeVertexNormals()
+    const geo = new THREE.PlaneGeometry(W, H, d.w - 1, d.h - 1).rotateX(-Math.PI / 2), p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const e = i % d.w === 0 || i % d.w === d.w - 1 || i < d.w || i >= p.count - d.w; p.setY(i, e ? -12 : this.river && p.getX(i) > X0 + 1 && p.getX(i) < X1 - 1 && p.getZ(i) > Z0 + 1 && p.getZ(i) < Z1 - 1 ? d.heights[i] / 10 - 8 : d.heights[i] < 6 ? -3 : d.heights[i] / 10) } geo.computeVertexNormals()
     const mat = new THREE.MeshLambertMaterial({ map: t }); mat.onBeforeCompile = s => {      // fine grain, so the ground is not one flat colour up close
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = position.xz;')
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec2 vG; float gh(vec2 p){ p = mod(p, 511.); return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       float gn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(gh(i), gh(i+vec2(1,0)), f.x), mix(gh(i+vec2(0,1)), gh(i+vec2(1,1)), f.x), f.y); }`)
         .replace('#include <map_fragment>', '#include <map_fragment>\nfloat near = clamp(1.3 - fwidth(vG.x + vG.y) * 9., 0., 1.); diffuseColor.rgb *= .8 + .24 * gn(vG * .13) + .16 * gn(vG * .9) + near * .3 * (gn(mat2(.8, .6, -.6, .8) * vG * 7.) - .5);')
-    }; const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; this.world.add(mesh)
+    }; const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; this.world.add(mesh); if (this.river) this.world.add(fineGround(this.river, mat, W, H))
   }
   ok(x, z) { const i = Math.round(x + this.W / 2), j = Math.round(z + this.H / 2); return i > 8 && j > 8 && i < this.mw - 8 && j < this.mh - 8 && this.mask[(j * this.mw + i) * 4] > 128 && this.height(x, z) > .7 }
   wall(x, z) { const i = Math.round(x + this.W / 2), j = Math.round(z + this.H / 2); return i < 0 || j < 0 || i >= this.mw || j >= this.mh ? 0 : this.tall[(j * this.mw + i) * 4] }
@@ -84,7 +87,7 @@ export class Park {
     const m = new THREE.Mesh(g, lambert('#fff', { vertexColors: true, side: 2 })); m.castShadow = m.receiveShadow = true; this.world.add(m)
   }
   trees() {
-    const at = [], t = this.d.trees; const keep = [[...this.d.exit, 22]], castle = this.d.spots.find(s => /Castle/.test(s.n)); if (castle) keep.push([...castle.p, 60]); const clear = (x, z) => !(this.key === 'disney' && x > 424 && x < 534 && z > -485 && z < -425) && !(this.key === 'disney' && (noTree(x, z) || noSmallTree(x, z) || noHoneyTree(x, z))) && !(this.key === 'disney' && Math.abs(x - GATE) < 15 && z > -446 && z < -210) && !(this.key === 'disney' && Math.hypot(x - FOUNTAIN[0], z - FOUNTAIN[1]) < 47) && keep.every(([a, b, r]) => Math.hypot(x - a, z - b) > r); for (let i = 0; i < t.length; i += 2) at.push([t[i], t[i + 1]])
+    const at = [], t = this.d.trees; const keep = [[...this.d.exit, 22]], castle = this.d.spots.find(s => /Castle/.test(s.n)); if (castle) keep.push([...castle.p, 60]); const clear = (x, z) => !(this.key === 'disney' && x > 424 && x < 534 && z > -485 && z < -425) && !(this.key === 'disney' && (noTree(x, z) || noSmallTree(x, z) || noHoneyTree(x, z) || noJungleTree(x, z))) && !(this.key === 'disney' && Math.abs(x - GATE) < 15 && z > -446 && z < -210) && !(this.key === 'disney' && Math.hypot(x - FOUNTAIN[0], z - FOUNTAIN[1]) < 47) && keep.every(([a, b, r]) => Math.hypot(x - a, z - b) > r); for (let i = 0; i < t.length; i += 2) at.push([t[i], t[i + 1]])
     for (const a of this.d.areas) if (a.k === 'wood' || (a.k === 'grass' && hash(a.p[0]) < .5)) { const xs = a.p.filter((_, i) => i % 2 === 0), zs = a.p.filter((_, i) => i % 2), x0 = Math.max(-this.W / 2, Math.min(...xs)), x1 = Math.min(this.W / 2, Math.max(...xs)), z0 = Math.max(-this.H / 2, Math.min(...zs)), z1 = Math.min(this.H / 2, Math.max(...zs)), g = a.k === 'wood' ? Math.max(7, Math.sqrt((x1 - x0) * (z1 - z0) / 2500)) : 14
       for (let x = x0; x < x1; x += g) for (let z = z0; z < z1; z += g) { const X = x + hash(x + z * 3) * g, Z = z + hash(z + x * 5) * g; if (at.length < 8000 && inPoly(a.p, X, Z) && this.ok(X, Z)) at.push([X, Z]) } }
     const tracks = new Set(); for (const p of this.d.paths) if (p.k !== 'cable' && p.k !== 'funicular') for (let i = 0; i < p.p.length; i += 2) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) tracks.add((Math.round(p.p[i] / 5) + a) + ',' + (Math.round(p.p[i + 1] / 5) + b))
@@ -92,12 +95,12 @@ export class Park {
     this.world.add(trees(pts, this.land))
   }
   attractions() {
-    const d = this.d; this.spots = []; this.rides = []
+    const d = this.d; this.spots = []; this.rides = []; this.jungle = this.river && jungle(this)
     const add = (s, x, z) => { const [a, b] = this.free(x, z); Object.assign(s, { x: a, z: b, y: this.height(a, b) }); this.spots.push(s); return s }, names = new Set(d.paths.map(p => p.n))
     add({ n: 'MTR train station', zh: '港鐵站', exit: true, verb: 'Take the train' }, ...d.exit)
     for (const p of d.paths) {
       const home = /Disneyland Railroad/.test(p.n), from = home ? STATION : d.exit, q = { ...p, p: p.p.slice() }; if (p.k !== 'coaster') { let best = 0, m = 1e9; for (let i = 0; i < q.p.length; i += 2) { const e = Math.hypot(q.p[i] - from[0], q.p[i + 1] - from[1]); if (e < m) { m = e; best = i } } if (p.loop) { const r = q.p.slice(0, -2); q.p = [...r.slice(best), ...r.slice(0, best), r[best], r[best + 1]] } }
-      const r = pathRide(q, home ? bridgeLand(railLand(this.land)) : this.land); this.world.add(r.group); this.rides.push(r); r.ends.forEach((e, i) => add({ n: p.n + (r.transit ? (i ? ' (hilltop)' : ' (waterfront)') : ''), id: p.n, zh: p.zh, ride: r, end: i, verb: 'Ride', big: 1 }, ...(home ? BOARD : [e.x, e.z])))
+      const r = /Jungle River/.test(p.n) ? this.jungle.ride : pathRide(q, home ? bridgeLand(railLand(this.land)) : this.land); r.group.parent || this.world.add(r.group); this.rides.push(r); r.ends.forEach((e, i) => add({ n: p.n + (r.transit ? (i ? ' (hilltop)' : ' (waterfront)') : ''), id: p.n, zh: p.zh, ride: r, end: i, verb: 'Ride', big: 1 }, ...(home ? BOARD : [e.x, e.z])))
     }
     for (const s of d.spots) {
       if (SKIP.test(s.n) || names.has(s.n) || s.k === 'theme_area' || s.k === 'water_slide') continue; const [x, z] = s.p, seed = this.spots.length, r = clamp(s.r, 4.5, 10)
@@ -147,6 +150,7 @@ export class Park {
   }
   goTo(s) { if (this.on) return; const [x, z] = this.free(s.x + 2.5, s.z + 2.5); this.me.position.set(x, this.height(x, z), z); this.yaw = Math.atan2(x - s.x, z - s.z) }
   burst(x, y, z, n = 90, v = 16, c = `hsl(${Math.random() * 360},95%,65%)`) { const p = new Float32Array(n * 3), q = []; for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, b = Math.random() * 2 - 1, r = Math.sqrt(1 - b * b), k = v * (.7 + Math.random() * .3); p.set([x, y, z], i * 3); q.push(Math.cos(a) * r * k, b * k, Math.sin(a) * r * k) } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); const m = new THREE.Points(g, new THREE.PointsMaterial({ color: c, size: v > 10 ? 1.3 : .35, transparent: true, depthWrite: false, fog: false })); m.frustumCulled = false; this.scene.add(m); this.fx.push({ m, q, t: 0 }) }
+  tap(x, y) { return this.jungle?.tap(this.cam, x, y) }
   fireworks() { this.night = 22; this.boom = 0 }
   update(dt, inp) {
     this.t += dt; const { me, cam, G } = this, p = me.position
@@ -156,17 +160,17 @@ export class Park {
     if (this.on) {
       const r = this.on.ride, end = r.update(dt, true); this.look[0] -= inp.lookX * .005; this.look[1] = clamp(this.look[1] - inp.lookY * .004, -1.1, 1.1); if (!inp.looking) this.look[1] *= 1 - Math.min(1, dt)
       r.eye.updateWorldMatrix(true, false); r.eye.getWorldPosition(cam.position); r.eye.getWorldQuaternion(cam.quaternion)
-      if (this.outside && !r.indoor && !r.dark) { const q = cam.position.clone(), a = this.look[0] + this.t * .1; cam.position.set(q.x + Math.sin(a) * 26, Math.max(q.y + 11, this.height(q.x + Math.sin(a) * 26, q.z + Math.cos(a) * 26) + 3), q.z + Math.cos(a) * 26); cam.lookAt(q) } else { cam.rotateY(this.look[0]); cam.rotateX(this.look[1]) }
+      if (this.outside && r.chase) { r.chase(cam); cam.rotateY(this.look[0]); cam.rotateX(this.look[1]) } else if (this.outside && !r.indoor && !r.dark) { const q = cam.position.clone(), a = this.look[0] + this.t * .1; cam.position.set(q.x + Math.sin(a) * 26, Math.max(q.y + 11, this.height(q.x + Math.sin(a) * 26, q.z + Math.cos(a) * 26) + 3), q.z + Math.cos(a) * 26); cam.lookAt(q) } else { cam.rotateY(this.look[0]); cam.rotateX(this.look[1]) }
       G.rumble(r.speed ? r.speed / 30 : 0); this.light.sun.target.position.copy(cam.position); if (end) { this.finished = true; G.toast(`${this.on.n.replace(/\(.*/, '')}: that was fun!`); this.off() }
     } else {
       this.yaw -= inp.lookX * .0055 + inp.turn * dt * 2; this.pitch = clamp(this.pitch + inp.lookY * .004, -.05, 1.2); const m = Math.hypot(inp.x, inp.y)
       if (m > .1) { const a = this.yaw + Math.atan2(inp.x, inp.y) * 1, v = (inp.run ? 15 : 8.5) * Math.min(1, m) * dt, dx = -Math.sin(this.yaw) * inp.y / m * v + Math.cos(this.yaw) * inp.x / m * v, dz = -Math.cos(this.yaw) * inp.y / m * v - Math.sin(this.yaw) * inp.x / m * v; const stuck = !this.ok(p.x, p.z); if (stuck || this.ok(p.x + dx, p.z)) p.x += dx; if (stuck || this.ok(p.x, p.z + dz)) p.z += dz; const f = Math.atan2(-dx, -dz); this.face += Math.atan2(Math.sin(f - this.face), Math.cos(f - this.face)) * Math.min(1, dt * 11) }
       p.y = this.height(p.x, p.z); me.rotation.y = this.face; const sw = m > .1 ? Math.sin(this.t * (inp.run ? 15 : 11)) * .75 : 0; me.leg.forEach((l, i) => { l.rotation.x = (i === 1 || i === 2 ? -1 : 1) * sw })
       let z = this.zoom; const e = this.pitch, head = p.y + 1.7; for (let k = 1; k < z; k += .5) { const x = p.x + Math.sin(this.yaw) * Math.cos(e) * k, q = p.z + Math.cos(this.yaw) * Math.cos(e) * k, t = this.wall(x, q); if (t && head + Math.sin(e) * k < this.height(x, q) + t) { z = Math.max(1.4, k - 1); break } } this.arm = z < (this.arm ?? z) ? z : Math.min(z, (this.arm ?? z) + dt * 12); z = this.arm
-      cam.position.set(p.x + Math.sin(this.yaw) * Math.cos(e) * z, head + Math.sin(e) * z, p.z + Math.cos(this.yaw) * Math.cos(e) * z); cam.position.y = Math.max(cam.position.y, this.height(cam.position.x, cam.position.z) + .6); if (this.gate && (inTunnel(p.x, p.z) || inTunnel(cam.position.x, cam.position.z) || underBridge(p.x, p.z) || underBridge(cam.position.x, cam.position.z))) cam.position.y = Math.min(cam.position.y, p.y + 2.3); cam.lookAt(p.x, head, p.z)
+      cam.position.set(p.x + Math.sin(this.yaw) * Math.cos(e) * z, head + Math.sin(e) * z, p.z + Math.cos(this.yaw) * Math.cos(e) * z); cam.position.y = Math.max(cam.position.y, this.height(cam.position.x, cam.position.z) + .6); if (this.gate && (inTunnel(p.x, p.z) || inTunnel(cam.position.x, cam.position.z) || underBridge(p.x, p.z) || underBridge(cam.position.x, cam.position.z))) cam.position.y = Math.min(cam.position.y, p.y + 2.3); if (this.river && (underDock(p.x, p.z) || underDock(cam.position.x, cam.position.z))) cam.position.y = Math.min(cam.position.y, DOCK_Y + 2.5); cam.lookAt(p.x, head, p.z)
       const n = this.nearest(); if (n !== this.near) { this.near = n; G.hud() } this.light.sun.target.position.copy(p)
     }
-    this.light.sun.position.copy(this.light.sun.target.position).add(this.sun); this.dome.visible = !(this.on && (this.on.ride.dark || this.on.ride.indoor)); this.dome.material.uniforms.t.value = this.t; this.gate?.update(this.t, cam.position); G.music(!this.gate ? 0 : this.on && /Small World/.test(this.on.n) ? .6 : this.on?.ride.indoor ? 0 : this.on ? musicAt(cam.position.x, cam.position.z) : musicAt(p.x, p.z)); this.walkers(dt)
+    this.light.sun.position.copy(this.light.sun.target.position).add(this.sun); this.dome.visible = !(this.on && (this.on.ride.dark || this.on.ride.indoor)); this.dome.material.uniforms.t.value = this.t; this.gate?.update(this.t, cam.position); if (this.world.visible) this.jungle?.update(dt, cam.position); G.music(!this.gate ? 0 : this.on && /Small World/.test(this.on.n) ? .6 : this.on?.ride.indoor ? 0 : this.on ? musicAt(cam.position.x, cam.position.z) : musicAt(p.x, p.z)); this.walkers(dt)
     for (const s of this.spots) { const far = Math.hypot(s.x - cam.position.x, s.z - cam.position.z); s.mark.visible = far < 420; s.tag.material.depthTest = far > 45 || /Disneyland Railroad/.test(s.n); s.herd?.forEach((a, i) => { a.happy = Math.max(0, (a.happy || 0) - dt); if (!s.mark.visible) return; const w = this.t * .4 + i * 2; a.position.x = a.home[0] + Math.sin(w) * 1.6; a.position.z = a.home[1] + Math.cos(w * .8) * 1.6; a.rotation.y = a.happy ? Math.atan2(a.position.x - p.x, a.position.z - p.z) : Math.atan2(-Math.cos(w), Math.sin(w * .8)); a.position.y = this.height(a.position.x, a.position.z) + (a.happy ? Math.abs(Math.sin(this.t * 8 + i)) * .8 : 0) }) }
   }
   dispose() { this.city.dispose(); this.env?.dispose(); dispose(this.scene); this.G.rumble(0); this.G.music(0) }

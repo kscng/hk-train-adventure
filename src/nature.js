@@ -37,7 +37,7 @@ export function dome(scene) {
 }
 
 // Leaf cards are lit as if they were one round canopy, which hides that they are flat.
-const soft = m => { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')) }; return m }
+export const soft = m => { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')) }; return m }
 const leaves = () => canvasTex(256, 256, (g, w) => { for (let i = 0; i < 230; i++) { const a = hash(i) * 6.28, r = Math.sqrt(hash(i + .3)) * 104, x = w / 2 + Math.cos(a) * r, y = w / 2 + Math.sin(a) * r; g.save(); g.translate(x, y); g.rotate(hash(i + .7) * 6.28); g.fillStyle = `hsl(${82 + hash(i * 3) * 28},${28 + hash(i * 5) * 16}%,${17 + i / 230 * 24 + hash(i * 7) * 12}%)`; g.beginPath(); g.ellipse(0, 0, 15, 6.5, 0, 0, 7); g.fill(); g.restore() } })
 function canopy(cards = 30, R = 1, lift = 4.1, big = 1) {
   const p = [], n = [], uv = [], o = new THREE.Object3D(), v = new THREE.Vector3()
@@ -68,6 +68,7 @@ export function shadeTrees(list, height) {
 // A clipped hedge, w long, h high, d thick.
 export function hedge(w, h, d, mat) { const b = new THREE.BoxGeometry(w, h, d, Math.ceil(w / 1.5), 2, Math.ceil(d / 1.5)), p = b.attributes.position, uv = b.attributes.uv, n = b.attributes.normal; for (let i = 0; i < p.count; i++) uv.setXY(i, (Math.abs(n.getX(i)) > .5 ? p.getZ(i) : p.getX(i)) / 2, (Math.abs(n.getY(i)) > .5 ? p.getZ(i) : p.getY(i)) / 2); for (let i = 0; i < p.count; i++) { const e = p.getX(i) * 3 + p.getZ(i) * 5 + p.getY(i) * 7; p.setXYZ(i, p.getX(i) + (hash(e) - .5) * .25, p.getY(i) + (p.getY(i) > 0 ? hash(e + 2) * .2 : 0), p.getZ(i) + (hash(e + 4) - .5) * .25) } b.computeVertexNormals(); return new THREE.Mesh(b, mat) }
 export const hedgeMat = () => { const m = new THREE.MeshStandardMaterial({ roughness: .95, map: hedgeTex() }); m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping; return m }
+export const frond = () => canvasTex(256, 64, (g, w, h) => { g.lineCap = 'round'; for (let i = 0; i < 46; i++) for (const s of [-1, 1]) { const x = i / 46 * w, l = h * .47 * Math.sin(Math.min(1, .25 + i / 46 * 1.1) * Math.PI * .92 + .12); g.strokeStyle = `hsl(${80 + hash(i) * 20},32%,${22 + hash(i + s) * 18}%)`; g.lineWidth = 3.6; g.beginPath(); g.moveTo(x, h / 2); g.lineTo(x + 13, h / 2 + s * l); g.stroke() } g.strokeStyle = '#8f9a55'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w - 6, h / 2); g.stroke() })
 // date: short, thick and bushy; otherwise tall and slim.
 export function palms(list, height, date = false) {
   const p = [], uv = [], n = [], H = date ? 5.4 : 8
@@ -75,7 +76,7 @@ export function palms(list, height, date = false) {
     for (let i = 0; i < 6; i++) { const k0 = i / 6, k1 = (i + 1) / 6, [r0, y0] = at(k0), [r1, y1] = at(k1), q = (r, y, e, k) => { p.push(C * r - S * e * w, y - Math.abs(e) * .16, S * r + C * e * w); uv.push(k, (e + 1) / 2); n.push(C * .35, .9, S * .35) }
       for (const [e0, e1] of [[-1, 0], [0, 1]]) { q(r0, y0, e0, k0); q(r1, y1, e0, k1); q(r1, y1, e1, k1); q(r0, y0, e0, k0); q(r1, y1, e1, k1); q(r0, y0, e1, k0) } } }
   const leaf = new THREE.BufferGeometry(); leaf.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); leaf.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); leaf.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
-  const map = canvasTex(256, 64, (g, w, h) => { g.lineCap = 'round'; for (let i = 0; i < 46; i++) for (const s of [-1, 1]) { const x = i / 46 * w, l = h * .47 * Math.sin(Math.min(1, .25 + i / 46 * 1.1) * Math.PI * .92 + .12); g.strokeStyle = `hsl(${80 + hash(i) * 20},32%,${22 + hash(i + s) * 18}%)`; g.lineWidth = 3.6; g.beginPath(); g.moveTo(x, h / 2); g.lineTo(x + 13, h / 2 + s * l); g.stroke() } g.strokeStyle = '#8f9a55'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w - 6, h / 2); g.stroke() })
+  const map = frond()
   const bark = canvasTex(32, 256, (g, w, h) => { g.fillStyle = '#9a9184'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 9) { g.fillStyle = `rgba(70,60,48,${.25 + hash(y) * .3})`; g.fillRect(0, y, w, 2.5) } })
   const stem = new THREE.CylinderGeometry(date ? .27 : .13, date ? .34 : .24, H - .6, 9).translate(0, (H - .6) / 2, 0), crown = new THREE.CylinderGeometry(date ? .2 : .1, date ? .38 : .16, 1, 8).translate(0, H - .3, 0), o = new THREE.Object3D(), out = new THREE.Group()
   for (const [g, m] of [[leaf, soft(new THREE.MeshLambertMaterial({ map, alphaTest: .35, side: THREE.DoubleSide }))], [stem, new THREE.MeshLambertMaterial({ map: bark })], [crown, new THREE.MeshLambertMaterial({ color: '#7e9a55' })]]) { const i = new THREE.InstancedMesh(g, m, list.length); list.forEach(([x, z, s = 1], k) => { o.position.set(x, height(x, z) - .1, z); o.rotation.y = x * 3 + z; o.scale.set(s, s * (.94 + hash(x + z) * .14), s); o.updateMatrix(); i.setMatrixAt(k, o.matrix) }); i.castShadow = i.receiveShadow = true; out.add(i) }

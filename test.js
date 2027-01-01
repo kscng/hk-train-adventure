@@ -21,6 +21,10 @@ for (const [name, ride, gap] of [['small world', smallCruise(), 2.2], ['honey ri
   let secs = 0; while (!ride.update(.1, true)) if ((secs += .1) > 600) throw Error(name + ' never comes home')
   console.log(`ok ${name},`, Math.round(secs), 'seconds')
 }
+// The jungle river: room for the boat all the way round, and a trip that ends
+{ const { river, pace } = await import('./src/river.js'), d = json('disney.json'), r = river(d, () => 10), P = r.path; let s = 0, secs = 0
+  for (let i = 0; i < P.n; i++) assert(r.edge(P.x[i], P.z[i]) < -1.9, `jungle boat hits the bank at ${Math.round(i * P.step)} m`)
+  while (s < P.len) { s += pace(r, s) * .1; assert((secs += .1) < 400, 'jungle boat never comes home') } console.log('ok jungle river,', Math.round(secs), 'seconds') }
 // The start map: every station has a place, on its own lines, in the right order
 const { AT, WAY } = await import('./src/map.js')
 for (const r of mtr.routes) { const w = WAY[r.id]; let was = -1
