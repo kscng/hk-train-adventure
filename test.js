@@ -25,6 +25,10 @@ for (const [name, ride, gap] of [['small world', smallCruise(), 2.2], ['honey ri
 { const { river, pace } = await import('./src/river.js'), d = json('disney.json'), r = river(d, () => 10), P = r.path; let s = 0, secs = 0
   for (let i = 0; i < P.n; i++) assert(r.edge(P.x[i], P.z[i]) < -1.9, `jungle boat hits the bank at ${Math.round(i * P.step)} m`)
   while (s < P.len) { s += pace(r, s) * .1; assert((secs += .1) < 400, 'jungle boat never comes home') } console.log('ok jungle river,', Math.round(secs), 'seconds') }
+// Snowbell Harbour: the snow hills leave both rides clear
+{ const { takeSnow, hill } = await import('./src/snow.js'), d = json('disney.json'); takeSnow(d); let top = 0
+  for (const p of d.paths.filter(p => /Sliding Sleighs|Ever After/.test(p.n))) for (let i = 0; i + 3 < p.p.length; i += 2) for (let t = 0; t < 1; t += .1) assert(hill(p.p[i] + (p.p[i + 2] - p.p[i]) * t, p.p[i + 1] + (p.p[i + 3] - p.p[i + 1]) * t) < .05, 'snow on the track of ' + p.n)
+  for (let x = -240; x < -150; x += 2) for (let z = -226; z < -160; z += 2) top = Math.max(top, hill(x, z)); assert(top > 20, 'the mountain is gone'); console.log('ok snow hills,', Math.round(top), 'm high') }
 // The start map: every station has a place, on its own lines, in the right order
 const { AT, WAY } = await import('./src/map.js')
 for (const r of mtr.routes) { const w = WAY[r.id]; let was = -1
