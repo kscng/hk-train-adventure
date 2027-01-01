@@ -262,7 +262,7 @@ export function smallCruise(theme = {}) {
 
   const O = new V.Object3D(), R = new V.Matrix4()
   function draw(t) {
-    const q = s / L * NOM; const [up = Math.sin(t * 1.3) * .02, roll = Math.sin(t * .9) * .012, yaw = 0] = own?.sway(q, t) || []; P.place(car, s, 1, up, roll); car.rotation.y += yaw; for (const [b, d] of boats) { P.place(b, s + d, 1, Math.sin(t * 1.2 + d) * .02, Math.sin(t + d) * .015); b.visible = Math.abs(d) < 70 } if (water) water.uniforms.t.value = t
+    const q = s / L * NOM; const [up = Math.sin(t * 1.3) * .02, roll = Math.sin(t * .9) * .012, yaw = 0, tip = 0] = own?.sway(q, t) || []; P.place(car, s, 1, up, roll); car.rotation.y += yaw; car.rotation.x += tip; for (const [b, d] of boats) { const [u, r, y, x] = own?.every ? own.sway(q + d / L * NOM, t + d) : [Math.sin(t * 1.2 + d) * .02, Math.sin(t + d) * .015, 0, 0]; P.place(b, s + d, 1, u, r); b.rotation.y += y; b.rotation.x += x; b.visible = Math.abs(d) < 70 } if (water) water.uniforms.t.value = t
     for (const r of rooms) {
       const away = [0, NOM, -NOM].reduce((m, k) => Math.min(m, Math.max(r.q0 + k - q, q - r.q1 - k, 0)), 1e9), on = away < 34; r.g.visible = r.m.visible = on; if (!on) continue
       for (const [a, b, f, p] of r.move) { f(a, t + p); b.position.copy(a.position); b.rotation.copy(a.rotation); b.scale.copy(a.scale) }

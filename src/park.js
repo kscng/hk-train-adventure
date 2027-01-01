@@ -14,6 +14,7 @@ import { takeSnow, noSnowTree, gateLand, underSnow, SLED_SPOT, FJORD_SPOT, BELL_
 import { takeHoney, HONEY_SPOT, noHoneyTree } from './honey.js'
 import { takeJungle, ground as fineGround, jungle, noJungleTree, underDock } from './jungle.js'
 import { X0, X1, Z0, Z1, DOCK_Y } from './river.js'
+import { fjordRide } from './fjordride.js'
 import { honeyRide } from './honeyride.js'
 const SKIP = /^動|Grizzly Gulch|Balinese|Marine Mammal|Garden of Joy|Meet Disney|Mascot|Tech Showcase|Sword|Liki|Rainforest Why|Theater in the Wild/
 const HOUSE = { disney: ['#f6d7c3', '#f9e6b3', '#cfe3ee', '#f3c6c9', '#d9e8cf', '#e9dcf2'], ocean: ['#f3ece0', '#dfe7ea', '#f0dcc4', '#d5e4da', '#e8e1ee'] }, ROOF = ['#4f7fae', '#c75f4c', '#5b9c86', '#d99a3d', '#8a6bb0']
@@ -103,7 +104,9 @@ export class Park {
     add({ n: 'MTR train station', zh: '港鐵站', exit: true, verb: 'Take the train' }, ...d.exit)
     for (const p of d.paths) {
       const home = /Disneyland Railroad/.test(p.n), from = home ? STATION : d.exit, q = { ...p, p: p.p.slice() }; if (p.k !== 'coaster') { let best = 0, m = 1e9; for (let i = 0; i < q.p.length; i += 2) { const e = Math.hypot(q.p[i] - from[0], q.p[i + 1] - from[1]); if (e < m) { m = e; best = i } } if (p.loop) { const r = q.p.slice(0, -2); q.p = [...r.slice(best), ...r.slice(0, best), r[best], r[best + 1]] } }
-      const r = /Jungle River/.test(p.n) ? this.jungle.ride : pathRide(q, home ? gateLand(bridgeLand(railLand(this.land))) : this.land); r.group.parent || this.world.add(r.group); this.rides.push(r); r.ends.forEach((e, i) => add({ n: p.n + (r.transit ? (i ? ' (hilltop)' : ' (waterfront)') : ''), id: p.n, zh: p.zh, ride: r, end: i, verb: 'Ride', big: 1 }, ...(home ? BOARD : /Sliding Sleighs/.test(p.n) ? SLED_SPOT : /Ever After/.test(p.n) ? FJORD_SPOT : [e.x, e.z])))
+      const r = /Jungle River/.test(p.n) ? this.jungle.ride : pathRide(q, home ? gateLand(bridgeLand(railLand(this.land))) : this.land); r.group.parent || this.world.add(r.group); this.rides.push(r)
+      if (/Ever After/.test(p.n)) { const f = fjordRide(this.G); f.group.visible = false; this.scene.add(f.group); add({ n: p.n, id: p.n, zh: p.zh, ride: f, verb: 'Ride', big: 1 }, ...FJORD_SPOT); continue }      // the boathouse leads to our own indoor ride; the little boats outside just go round
+      r.ends.forEach((e, i) => add({ n: p.n + (r.transit ? (i ? ' (hilltop)' : ' (waterfront)') : ''), id: p.n, zh: p.zh, ride: r, end: i, verb: 'Ride', big: 1 }, ...(home ? BOARD : /Sliding Sleighs/.test(p.n) ? SLED_SPOT : [e.x, e.z])))
     }
     for (const s of d.spots) {
       if (SKIP.test(s.n) || names.has(s.n) || s.k === 'theme_area' || s.k === 'water_slide') continue; const [x, z] = s.p, seed = this.spots.length, r = clamp(s.r, 4.5, 10)

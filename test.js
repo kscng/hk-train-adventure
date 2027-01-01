@@ -14,13 +14,14 @@ assert.deepEqual(plan(mtr, 'ADM', 'OCP').map(l => l.route), ['SIL']); assert.dee
 for (const k of ['disney', 'ocean']) { const p = json(k + '.json'); assert.equal(p.heights.length, p.w * p.h); assert(p.paths.length >= 5); assert(p.paths.every(q => q.p.length >= 8)) }
 console.log('ok', ids.length, 'stations')
 // "It's a Small World": the boat gets home, and no scenery stands in its way
-const { smallCruise } = await import('./src/cruise.js'), { honeyRide } = await import('./src/honeyride.js'), { manorRide } = await import('./src/manorride.js')
-for (const [name, ride, gap] of [['small world', smallCruise(), 2.2], ['honey ride', honeyRide(), 1.9], ['manor ride', manorRide(), 1.9]]) {
+const { smallCruise } = await import('./src/cruise.js'), { honeyRide } = await import('./src/honeyride.js'), { manorRide } = await import('./src/manorride.js'), { fjordRide, lift } = await import('./src/fjordride.js')
+for (const [name, ride, gap] of [['small world', smallCruise(), 2.2], ['honey ride', honeyRide(), 1.9], ['manor ride', manorRide(), 1.9], ['fjord ride', fjordRide(), 2.2]]) {
   ride.start()
   for (const r of ride.rooms) for (let i = r.scene * 3; i < r.verts.length; i += 3) if (r.verts[i + 1] < 2.9) for (let k = 0; k < ride.path.n; k++) if (Math.hypot(ride.path.x[k] - r.verts[i], ride.path.z[k] - r.verts[i + 2]) < gap) throw Error(`${name}: scenery in the way, room ${r.i}`)
   let secs = 0; while (!ride.update(.1, true)) if ((secs += .1) > 600) throw Error(name + ' never comes home')
   console.log(`ok ${name},`, Math.round(secs), 'seconds')
 }
+for (let q = 0; q < 320; q += .5) assert(lift(q) >= 0 && lift(q) <= 3 && Math.abs(lift(q + .5) - lift(q)) < .5, 'fjord chute too steep at ' + q); assert(lift(0) === 0 && lift(180) === 3 && lift(204) === 0)
 // The jungle river: room for the boat all the way round, and a trip that ends
 { const { river, pace } = await import('./src/river.js'), d = json('disney.json'), r = river(d, () => 10), P = r.path; let s = 0, secs = 0
   for (let i = 0; i < P.n; i++) assert(r.edge(P.x[i], P.z[i]) < -1.9, `jungle boat hits the bank at ${Math.round(i * P.step)} m`)
