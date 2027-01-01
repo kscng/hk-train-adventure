@@ -1,0 +1,27 @@
+// Checks the exported data and the trip finder: node test.js
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { plan } from './src/trip.js'
+const json = f => JSON.parse(readFileSync(new URL('data/' + f, import.meta.url))), mtr = json('mtr.json')
+for (const r of mtr.routes) {
+  assert.equal(r.stations.length, r.at.length); assert.equal(r.x.length, r.u.length)
+  for (let i = 1; i < r.at.length; i++) assert(r.at[i] - r.at[i - 1] > 250, `${r.id} ${r.stations[i]} too close`)
+  for (let i = 1; i < r.x.length; i++) assert(Math.abs(r.y[i] - r.y[i - 1]) / r.step < .25, `${r.id} too steep at ${i}`)
+}
+const ids = [...new Set(mtr.routes.flatMap(r => r.stations))]
+for (const a of ids) for (const b of ids) if (a !== b) { const l = plan(mtr, a, b); assert(l?.length && l.length < 7, a + b); assert.equal(l[0].from, a); assert.equal(l.at(-1).to, b); l.slice(1).forEach((x, i) => assert.equal(x.from, l[i].to)) }
+assert.deepEqual(plan(mtr, 'ADM', 'OCP').map(l => l.route), ['SIL']); assert.deepEqual(plan(mtr, 'HOK', 'DIS').map(l => l.route), ['TCL', 'DRL'])
+for (const k of ['disney', 'ocean']) { const p = json(k + '.json'); assert.equal(p.heights.length, p.w * p.h); assert(p.paths.length >= 5); assert(p.paths.every(q => q.p.length >= 8)) }
+console.log('ok', ids.length, 'stations')
+// "It's a Small World": the boat gets home, and no scenery stands in its way
+const { smallCruise } = await import('./src/cruise.js'), ride = smallCruise(); ride.start()
+for (const r of ride.rooms) for (let i = r.scene * 3; i < r.verts.length; i += 3) if (r.verts[i + 1] < 2.9) for (let k = 0; k < ride.path.n; k++) if (Math.hypot(ride.path.x[k] - r.verts[i], ride.path.z[k] - r.verts[i + 2]) < 2.2) throw Error('scenery in the water, room ' + r.i)
+let secs = 0; while (!ride.update(.1, true)) if ((secs += .1) > 600) throw Error('the boat never comes home')
+console.log('ok small world,', Math.round(secs), 'seconds')
+// The start map: every station has a place, on its own lines, in the right order
+const { AT, WAY } = await import('./src/map.js')
+for (const r of mtr.routes) { const w = WAY[r.id]; let was = -1
+  for (const id of r.stations) { const q = AT[id]; assert(q, id + ' is not on the map'); let best = 1e9, at = 0, run = 0
+    for (let i = 0; i + 3 < w.length; i += 2) { const [x, y, X, Y] = w.slice(i, i + 4), l = Math.hypot(X - x, Y - y); for (const [a, b] of [[q[0], q[1]], [q[3] ?? q[0], q[4] ?? q[1]]]) { const t = Math.max(0, Math.min(1, ((a - x) * (X - x) + (b - y) * (Y - y)) / l / l)), d = Math.hypot(x + (X - x) * t - a, y + (Y - y) * t - b); if (d < best) { best = d; at = run + t * l } } run += l }
+    assert(best < 12, `${id} is ${best | 0} off ${r.id}`); assert(at > was, `${id} out of order on ${r.id}`); was = at } }
+console.log('ok start map')
