@@ -2,49 +2,36 @@
 import { THREE, Path, sweep, sign, part, lambert, hash, clamp, dispose, sky, person } from './world.js'
 import { collapse, dome, trees, palms } from './nature.js'
 import { trainMaterials, resortCar, openDoors } from './resorttrain.js'
+import { cityMaterials, cityCar, ribs } from './citytrain.js'
 import { disneyHall, sunnyBay } from './resortstation.js'
 import { makeCab, EYE } from './cab.js'
 const TILE = { CEN: '#c8202f', ADM: '#2f7fc1', WAC: '#9fbf3f', CAB: '#8d6bb1', PRE: '#8a4f9e', MOK: '#c8202f', YMT: '#9fb6c4', JOR: '#3f9b57', TST: '#e0a92f', CHH: '#4aa3df', DIH: '#3c3c44', KOT: '#3b7dbd', LAK: '#d1482f', TSY: '#5f9bbd', SUN: '#8fb9c9', DIS: '#d98fb4', OCP: '#4f9fd0', HOK: '#b9b9c2', KOW: '#9db7c7', OLY: '#3f74b5', TUC: '#8a6db0', NAC: '#a7c4a0' }
-const V = 90, ACC = 15, BRK = 22, CARS = 4, CAR = 23, FRONT = CARS * CAR / 2, HALF = 78
-
-export function makeCar(color, head) {
-  const g = new THREE.Group(), L = CAR - 1, s = new THREE.Shape(), w = 1.5, h = 3.1, r = .55
-  s.moveTo(-w, 0); s.lineTo(w, 0); s.lineTo(w, h - r); s.quadraticCurveTo(w, h, w - r, h); s.lineTo(-w + r, h); s.quadraticCurveTo(-w, h, -w, h - r)
-  part(g, new THREE.ExtrudeGeometry(s, { depth: L, bevelEnabled: false }).translate(0, .75, -L / 2), '#dfe4e8')
-  for (const x of [-1, 1]) {
-    part(g, new THREE.BoxGeometry(.04, .95, L - 1.2), '#24323d', x * 1.52, 2.55, 0); part(g, new THREE.BoxGeometry(.05, .28, L - .1), color, x * 1.52, 1.35, 0)
-    for (let i = 0; i < 4; i++) part(g, new THREE.BoxGeometry(.06, 2.1, 1.5), '#f4f6f7', x * 1.53, 1.95, -L / 2 + 3 + i * (L - 6) / 3)
-  }
-  for (const z of [-7, 7]) part(g, new THREE.BoxGeometry(2.3, .7, 3.4), '#3a4248', 0, .4, z)
-  if (head) {
-    part(g, new THREE.BoxGeometry(2.7, 1.35, .12), '#16222b', 0, 2.75, head * (L / 2 + .04)); part(g, new THREE.BoxGeometry(2.95, .5, .14), color, 0, 1.3, head * (L / 2 + .04))
-    for (const x of [-1, 1]) part(g, new THREE.BoxGeometry(.42, .22, .1), new THREE.MeshBasicMaterial({ color: head < 0 ? '#fffbe0' : '#ff4a3d' }), x * 1.05, 1.75, head * (L / 2 + .1))
-  }
-  return g
-}
+const V = 90, ACC = 15, BRK = 22, CAR = 23, HALF = 78
 
 export class Train {
   constructor(G, leg) {
     Object.assign(this, { G, leg, v: 0, view: 0, gap: 1, state: 'doors', clock: 0, yaw: 0, pitch: 0 })
-    const r = this.route = G.mtr.routes.find(r => r.id === leg.route), line = G.mtr.lines[r.line]; this.color = line.color; this.line = line
+    const r = this.route = G.mtr.routes.find(r => r.id === leg.route), line = G.mtr.lines[r.line]; this.color = line.color; this.line = line; this.sil = r.line === 'SIL'; this.size = this.sil ? 3 : 4; this.front = this.size * CAR / 2
     this.i = r.stations.indexOf(leg.from); this.end = r.stations.indexOf(leg.to); this.way = Math.sign(this.end - this.i)
     const flat = new Path(r.x, r.y, r.z, r.step), y = Array.from(r.y, (v, i) => {       // open-air track stays above the ground
       if (r.u[i] === '1') return v; let top = v
       for (const q of [-.5, -.25, 0, .25, .5]) { const s = (i + q) * r.step, p = flat.pos(s), d = flat.dir(s), l = Math.hypot(d.x, d.z) || 1; for (const w of [-3.5, 0, 3.5]) { const h = G.city.height(p.x - d.z / l * w, p.z + d.x / l * w); if (h < v + 6) top = Math.max(top, h + .8) } }
       return top })
-    this.path = new Path(r.x, y, r.z, r.step); this.s = r.at[this.i] + this.way * FRONT
+    this.path = new Path(r.x, y, r.z, r.step); this.s = r.at[this.i] + this.way * this.front
     this.scene = new THREE.Scene(); this.far = 4200; this.light = sky(this.scene, this.far); this.cam = new THREE.PerspectiveCamera(62, 1, .25, 9000)
-    this.resort = r.line === 'DRL'; this.doll = collapse(person('#ffffff', 1, 8)).children; if (this.resort) this.fancy()
+    this.resort = r.line === 'DRL'; this.doll = collapse(person('#ffffff', 1, 8)).children; this.fancy(); if (this.resort) this.banks()
     this.city = G.city.view(this.scene, this.resort ? { bare: [-8965, 3760, -8575, 3892] } : {}); this.line3d = new THREE.Group(); this.scene.add(this.line3d); this.track()
-    this.cars = Array.from({ length: CARS }, (_, k) => { const head = k === 0 ? -1 : k === CARS - 1 ? 1 : 0, c = this.resort ? resortCar(this.paint ||= trainMaterials(), head, k, person) : makeCar(this.color, head); this.scene.add(c); return c }); this.cab = makeCab(); this.scene.add(this.cab); if (G.view) this.view = Math.min(G.view, this.views.length - 1)
+    this.cars = Array.from({ length: this.size }, (_, k) => { const head = k === 0 ? -1 : k === this.size - 1 ? 1 : 0, c = this.resort ? resortCar(this.paint ||= trainMaterials(), head, k, person) : cityCar(this.paint ||= cityMaterials(), head); this.scene.add(c); return c }); this.cab = makeCab(); this.scene.add(this.cab); if (G.view) this.view = Math.min(G.view, this.views.length - 1)
     this.stops = new Map(); const p = this.path.pos(this.s); this.city.update(p.x, p.z, 400); this.arrive(true); this.camera(1)
   }
   get views() { return this.resort ? ['Outside', 'Drive inside', 'From the sky', 'Ride inside'] : ['Outside', 'Drive inside', 'From the sky'] }
   look() { this.G.view = this.view = (this.view + 1) % this.views.length; this.yaw = this.pitch = 0; this.G.hud() }
-  fancy() {       // the Disneyland line gets real sky, shadows, green banks, trees and palms
-    const { G, path, light: { sun, hemi } } = this; this.sky = dome(this.scene); hemi.intensity = 1.3; sun.intensity = 3; sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); const c = sun.shadow.camera; c.left = c.bottom = -75; c.right = c.top = 75; c.near = 10; c.far = 420; sun.shadow.bias = -.0006; sun.shadow.normalBias = .1
+  fancy() {       // real sky, shadows and reflections
+    const { G, light: { sun, hemi } } = this; this.sky = dome(this.scene); hemi.intensity = 1.3; sun.intensity = 3; sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); const c = sun.shadow.camera; c.left = c.bottom = -75; c.right = c.top = 75; c.near = 10; c.far = 420; sun.shadow.bias = -.0006; sun.shadow.normalBias = .1
     if (G.gl) { const p = new THREE.PMREMGenerator(G.gl), q = new THREE.Scene(); dome(q); this.env = p.fromScene(q, 0, .1, 10); this.scene.environment = this.env.texture; this.scene.environmentIntensity = .6; dispose(q); p.dispose() }
-    const bank = lambert('#6d9748', { side: 2 }), wood = [], bush = [], g = new THREE.Group(), R = new Map(), at = (s, r) => { const p = path.pos(s), d = path.dir(s), l = Math.hypot(d.x, d.z); return [p.x - d.z / l * r, p.z + d.x / l * r, p.y] }
+  }
+  banks() {       // the Disneyland line has green banks, trees and palms
+    const { G, path } = this, bank = lambert('#6d9748', { side: 2 }), wood = [], bush = [], g = new THREE.Group(), R = new Map(), at = (s, r) => { const p = path.pos(s), d = path.dir(s), l = Math.hypot(d.x, d.z); return [p.x - d.z / l * r, p.z + d.x / l * r, p.y] }
     for (let s = -200; s < path.len + 200; s += 20) { const p = path.pos(s), h = G.city.height(p.x, p.z), dis = s < 84 && s > -92, sun = s > path.len - 92; if (this.under(s) || this.under(s + 20) || this.under(s - 20)) continue
       for (const e of [-1, 1]) { const low = Math.abs(p.y - h) < 5 && h > 1.5, edge = dis ? (e < 0 ? 26 : 9) : sun ? (e > 0 ? 16 : 10) : 7.5
         if (low && !dis && !sun) { sweep(g, path, s, s + 20, 10, [[e * 3.3, .55], [e * 7, .2], [e * 20, h - p.y - .6]], bank); for (let i = 0; i < 4; i++) { const [x, z, y] = at(s + i * 5 + hash(s + i) * 2, e * (4.6 + hash(s * 3 + i) * 1.8)); R.set(x + ',' + z, y - .9); bush.push([x, z, .34 + hash(s + i * 7) * .16]) } }
@@ -53,9 +40,14 @@ export class Train {
   }
   under(s) { const u = this.route.u; return u[clamp(Math.round(s / this.route.step), 0, u.length - 1)] === '1' }
   track() {
-    const { path, route: r, line3d: g, G } = this, len = path.len, bed = lambert('#8f8b84', { side: 2 }), rail = lambert('#6b6f75', { side: 2 }), tube = lambert('#57616b', { side: 2 }), deck = lambert('#d4d0c6', { side: 2 }), lamp = new THREE.MeshBasicMaterial({ color: '#ffe9b0', side: 2 })
+    const { path, route: r, line3d: g, G } = this, len = path.len, slate = lambert('#56636f', { side: 2 }), bed = lambert(this.sil ? '#b7a68e' : '#8f8b84', { side: 2 }), rail = lambert('#6b6f75', { side: 2 }), tube = lambert('#57616b', { side: 2 }), deck = lambert('#d4d0c6', { side: 2 }), lamp = new THREE.MeshBasicMaterial({ color: '#ffe9b0', side: 2 })
     sweep(g, path, -300, len + 300, 20, [[-2.6, .12], [2.6, .12]], bed)
     for (const x of [-.75, .75]) sweep(g, path, -300, len + 300, 20, [[x - .07, .14], [x - .05, .3], [x + .05, .3], [x + .07, .14]], rail)
+    if (!this.resort) for (const y of [5.34, 6.1]) sweep(g, path, -300, len + 300, 20, [[-.02, y], [0, y + .04], [.02, y]], rail)
+    if (this.sil) {       // open track: dark side walls, handrails and white ribs
+      const at = [], runs = []; for (let s = r.step; s < len; s += 7) if (!this.under(s) && r.at.every(a => Math.abs(a - s) > HALF + 8)) { if (s - at.at(-1) < 8) runs.at(-1)[1] = s; else runs.push([s, s]); at.push(s) }
+      g.add(ribs(path, at)); for (const [a, b] of runs) for (const e of [-1, 1]) for (const y of [1.3, 1.5]) sweep(g, path, a, b, 7, [[e * 3.12, y], [e * 3.17, y + .05], [e * 3.22, y]], rail)
+    }
     // runs of tunnel and open air, tunnels leaving room for the station halls
     let a = -300, u = this.under(0); const runs = []
     for (let s = 0; s <= len; s += r.step) if (this.under(s) !== u) { runs.push([a, s, u]); a = s; u = !u }
@@ -65,6 +57,7 @@ export class Train {
       let from = p; for (const at of [...r.at, 1e9]) { const b = Math.min(q, at - HALF - 12); if (b > from) { sweep(g, path, from, b, 20, [...R, [-5.4, -.1], [5.4, -.1]], tube, { close: true }); for (const x of [-4.9, 4.9]) sweep(g, path, from, b, 20, [[x, 3.2], [x, 3.45]], lamp) } from = Math.max(from, at + HALF + 12); if (from >= q) break }
     } else {
       sweep(g, path, p, q, 20, [[-3.3, .9], [-3.3, -1], [3.3, -1], [3.3, .9], [3, .9], [3, .05], [-3, .05], [-3, .9]], deck, { close: true })
+      if (this.sil) for (const e of [-1, 1]) sweep(g, path, p, q, 20, [[e * 2.96, .05], [e * 2.96, 1.1], [e * 3.34, 1.1], [e * 3.34, -.6]], slate)
       for (let s = p; s < q; s += 36) { const o = path.pos(s), h = o.y - Math.max(-6, G.city.height(o.x, o.z)); if (h > 4) pillars.push([o.x, o.y - 1, o.z, h + 6]) }
     }
     if (pillars.length) {
@@ -91,7 +84,7 @@ export class Train {
   }
   waiting(g, k) {       // people on the platform
     const n = 26, at = this.route.at[k], c = new THREE.Color(); g.dolls = this.doll.map(m => { m.material.keep = true; const q = new THREE.InstancedMesh(m.geometry.clone(), m.material, n); q.frustumCulled = false; q.castShadow = true; g.add(q); return q })
-    g.folk = Array.from({ length: n }, (_, i) => { for (const q of g.dolls) if (q.material.color.getHexString() === 'ffffff') q.setColorAt(i, c.setHSL(hash(i * 3 + k), .6, .55)); return { s: at + (hash(i + k * 50) - .5) * 84, r: 3 + hash(i * 9 + k) * 4.5 * g.wide, size: hash(i * 5) < .3 ? .68 : 1 } })
+    g.folk = Array.from({ length: n }, (_, i) => { for (const q of g.dolls) if (q.material.color.getHexString() === 'ffffff') q.setColorAt(i, c.setHSL(hash(i * 3 + k), .6, .55)); return { s: at + (hash(i + k * 50) - .5) * (this.front - 4) * 2, r: 3 + hash(i * 9 + k) * 4.5 * g.wide, size: hash(i * 5) < .3 ? .68 : 1 } })
     this.people(g, 0); this.scene.add(g); return g
   }
   people(g, t) {       // t 0…1: everyone walks into the train
@@ -102,7 +95,7 @@ export class Train {
     }); for (const q of g.dolls) q.instanceMatrix.needsUpdate = true
   }
   name(k) { return this.G.mtr.stations[this.route.stations[k]] }
-  get stopAt() { return this.route.at[this.next] + this.way * FRONT }
+  get stopAt() { return this.route.at[this.next] + this.way * this.front }
   arrive(first) {
     this.v = 0; this.state = first ? 'doors' : 'arrived'; this.clock = 0; const st = this.name(this.i); this.next = this.i + this.way; this.G.here(this.route.stations[this.i])
     if (!first) this.G.say(`${st.en}.`, `${st.zh}。`)
@@ -135,7 +128,7 @@ export class Train {
       const g = this.stops.get(this.i); if (g) this.people(g, clamp(this.clock / 2.6, 0, 1)); if (this.clock > 2.8) { this.state = 'doors'; G.hud() }
     }
     for (let k = 0; k < this.route.at.length; k++) { const near = Math.abs(this.route.at[k] - this.s) < 900; if (near && !this.stops.has(k)) this.stops.set(k, this.station(k)); else if (!near && this.stops.has(k)) { dispose(this.stops.get(k)); this.stops.delete(k) } }
-    const open = this.state === 'doors' || this.state === 'boarding' ? 1 : 0; this.gap += clamp(open - this.gap, -dt * .8, dt * .8); if (this.resort) { const g = this.stops.get(this.i); if (g) for (const c of this.cars) openDoors(c, g.side * this.way, this.gap) }
+    const open = this.state === 'doors' || this.state === 'boarding' ? 1 : 0; this.gap += clamp(open - this.gap, -dt * .8, dt * .8); { const g = this.stops.get(this.i); if (g) for (const c of this.cars) openDoors(c, g.side * this.way, this.gap) }
     this.camera(dt, inp); const p = this.cam.position; if (this.view === 1) { const d = Math.max(0, (this.stopAt - this.s) * this.way), on = this.state === 'drive'; this.cab.update(dt, { v: this.v, go: on && inp.go, brake: on ? inp.brake : true, horn: inp.horn, doors: this.state, lines: on ? ['Next station', this.name(this.next).en, d > 1000 ? `${(d / 1000).toFixed(1)} km to go` : `${Math.round(d / 10) * 10} m to go`] : ['We are at', this.name(this.i).en, this.state === 'arrived' ? 'Open the doors' : this.i === this.end ? 'The end!' : 'Press GO'] }) }
     this.city.update(p.x, p.z, 2); G.rumble(this.v / V, this.dark)
     G.meter(this.v, this.state === 'drive' ? Math.max(0, (this.stopAt - this.s) * this.way) : 0)
@@ -144,7 +137,7 @@ export class Train {
     const { path, way, cam, s } = this, d = new THREE.Vector3(), at = new THREE.Vector3()
     this.cars.forEach((c, k) => { path.place(c, s - way * (k + .5) * CAR, way, .12); c.visible = this.view !== 1 || k > 0 }); path.place(this.cab, s - way * .5 * CAR, way, .12); this.cab.visible = this.view === 1; const fov = this.view % 2 ? clamp(Math.atan(Math.tan(.62) / cam.aspect) * 114.6, 62, 96) : 62; if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix() }
     if (inp) { this.yaw += inp.lookX * .005; this.pitch = clamp(this.pitch + inp.lookY * .004, -.5, .7); if (!inp.looking && this.view !== 3) { this.yaw *= 1 - Math.min(1, dt * 1.2); this.pitch *= 1 - Math.min(1, dt * 1.2) } }
-    const dark = this.under(s - way * 8); if (dark !== this.dark) { this.dark = dark; this.city.group.visible = !dark; const c = dark ? '#151b21' : '#bfe3f0'; this.scene.fog.color.set(c); this.scene.background.set(dark ? c : '#a9dcf2'); this.scene.fog.near = dark ? 30 : this.far * .35; this.scene.fog.far = dark ? 420 : this.far; this.light.hemi.intensity = dark ? 3.4 : this.sky ? 1.3 : 1.9; this.light.sun.intensity = dark ? .9 : this.sky ? 3 : 2.3; if (this.sky) { this.sky.visible = this.green.visible = !dark; this.scene.environmentIntensity = dark ? .15 : .6 } }
+    const dark = this.under(s - way * 8); if (dark !== this.dark) { this.dark = dark; this.city.group.visible = !dark; const c = dark ? '#151b21' : '#bfe3f0'; this.scene.fog.color.set(c); this.scene.background.set(dark ? c : '#a9dcf2'); this.scene.fog.near = dark ? 30 : this.far * .35; this.scene.fog.far = dark ? 420 : this.far; this.light.hemi.intensity = dark ? 3.4 : this.sky ? 1.3 : 1.9; this.light.sun.intensity = dark ? .9 : this.sky ? 3 : 2.3; if (this.sky) { this.sky.visible = !dark; if (this.green) this.green.visible = !dark; this.scene.environmentIntensity = dark ? .15 : .6 } }
     if (this.sky) { path.pos(s - way * 20, this.light.sun.target.position); this.light.sun.position.copy(this.light.sun.target.position).add(at.set(70, 120, 60)) }
     if (this.view % 2) {       // in the driver's seat, or standing among the passengers
       const cab = this.view === 1, o = cab ? this.cab : this.cars[1]; o.updateMatrixWorld(); o.localToWorld(cam.position.copy(cab ? EYE : at.set(.34, 2.66, 7.3))); cam.quaternion.copy(o.quaternion); cam.rotateY(-this.yaw - (cab ? cam.aspect < 1 ? .32 : .2 : -.05)); cam.rotateX(-this.pitch - (cab ? .33 : .06)); return
@@ -156,7 +149,7 @@ export class Train {
     if (this.view === 0) { const back = dark ? 15 : 34; path.pos(s - way * (dark ? -13 : 0), at); at.y += 2.4; path.dir(s, d).multiplyScalar(way); const l = Math.hypot(d.x, d.z)
       if (dark) { path.pos(s + way * 20, cam.position); cam.position.y += 3.4; cam.position.x += d.z / l * 2.6; cam.position.z -= d.x / l * 2.6; path.pos(s - way * 14, at); at.y += 1.9 }
       else { const a = Math.atan2(d.x, d.z) + Math.PI - .42 + this.yaw, e = .3 + this.pitch; cam.position.set(at.x + Math.sin(a) * Math.cos(e) * back, at.y + Math.sin(e) * back + 2, at.z + Math.cos(a) * Math.cos(e) * back) } }
-    else { path.pos(s - way * FRONT, at); const a = this.yaw + 1.1, k = dark ? 0 : 1; if (!k) { path.pos(s - way * 1.5, cam.position); cam.position.y += 3; path.pos(s + way * 30, at) } else { cam.position.set(at.x + Math.sin(a) * 110, at.y + 75 + this.pitch * 80, at.z + Math.cos(a) * 110) } }
+    else { path.pos(s - way * this.front, at); const a = this.yaw + 1.1, k = dark ? 0 : 1; if (!k) { path.pos(s - way * 1.5, cam.position); cam.position.y += 3; path.pos(s + way * 30, at) } else { cam.position.set(at.x + Math.sin(a) * 110, at.y + 75 + this.pitch * 80, at.z + Math.cos(a) * 110) } }
     if (this.view !== 0 || !dark) { const g = this.G.city.height(cam.position.x, cam.position.z) + 2; if (!dark && cam.position.y < g) cam.position.y = g }
     cam.lookAt(at)
   }

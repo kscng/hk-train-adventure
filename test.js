@@ -30,6 +30,12 @@ for (let q = 0; q < 320; q += .5) assert(lift(q) >= 0 && lift(q) <= 3 && Math.ab
 { const { takeSnow, hill } = await import('./src/snow.js'), d = json('disney.json'); takeSnow(d); let top = 0
   for (const p of d.paths.filter(p => /Sliding Sleighs|Ever After/.test(p.n))) for (let i = 0; i + 3 < p.p.length; i += 2) for (let t = 0; t < 1; t += .1) assert(hill(p.p[i] + (p.p[i + 2] - p.p[i]) * t, p.p[i + 1] + (p.p[i + 3] - p.p[i + 1]) * t) < .05, 'snow on the track of ' + p.n)
   for (let x = -240; x < -150; x += 2) for (let z = -226; z < -160; z += 2) top = Math.max(top, hill(x, z)); assert(top > 20, 'the mountain is gone'); console.log('ok snow hills,', Math.round(top), 'm high') }
+// Ocean Park's front door: from the station hall, over the bridge and through the gate, with no step or gap
+{ const { takeOcean, deck, at, EXIT, TOP } = await import('./src/oceangate.js'), d = json('ocean.json'); takeOcean(d); const W = (d.w - 1) * d.step, H = (d.h - 1) * d.step, land = (x, z) => d.heights[Math.round((z + H / 2) / d.step) * d.w + Math.round((x + W / 2) / d.step)] / 10, floor = (x, z) => deck(x, z) || land(x, z)
+  assert(deck(...EXIT) === TOP); let low = 99; for (let u = -8; u < 66; u += .5) { assert(Math.abs(floor(...at(u)) - TOP) < .2, 'the bridge has a step at ' + u); low = Math.min(low, land(...at(u))) } assert(low < 10, 'nothing under the bridge')
+  for (let z = -958; z < -866; z++) assert(Math.abs(floor(241, z) - TOP) < .2, 'the plaza is not flat at ' + z); assert(!d.buildings.some(b => b.p[0] > 236 && b.p[0] < 246 && b.p[1] > -960 && b.p[1] < -866)); console.log('ok station bridge,', Math.round(TOP - low), 'm above the road') }
+// South Island line: its three-car train (69 m) fits the platform, with room between stations for the white ribs
+{ const r = mtr.routes.find(r => r.id === 'SIL'); assert(3 * 23 < 2 * 78); assert(r.at.every((a, i) => !i || a - r.at[i - 1] > 2 * (78 + 8) + 69), 'South Island platforms too close'); assert(r.u.includes('0'), 'no open track'); console.log('ok city train') }
 // The start map: every station has a place, on its own lines, in the right order
 const { AT, WAY } = await import('./src/map.js')
 for (const r of mtr.routes) { const w = WAY[r.id]; let was = -1
