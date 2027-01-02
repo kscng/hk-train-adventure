@@ -1,6 +1,7 @@
 // Sky with clouds, leafy trees, palms, and a helper that joins many small meshes into a few.
 import { THREE, LITE, hash } from './world.js'
-export const canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); const k = LITE ? Math.min(1, 1024 / Math.max(w, h), Math.sqrt(4e5 / (w * h))) : 1, g = c.getContext('2d'); c.width = Math.ceil(w * k); c.height = Math.ceil(h * k); g.scale(c.width / w, c.height / h); draw(g, w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = LITE ? 1 : 8; return t }
+// Every picture is painted by the main processor (willReadFrequently): painting this many strokes on a weak graphics chip crashed it, and the screen went blank.
+export const canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); const k = LITE ? Math.min(1, 1024 / Math.max(w, h), Math.sqrt(4e5 / (w * h))) : 1, g = c.getContext('2d', { willReadFrequently: true }); c.width = Math.ceil(w * k); c.height = Math.ceil(h * k); g.scale(c.width / w, c.height / h); draw(g, w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = LITE ? 1 : 8; return t }
 
 // Join everything under `root` that shares a material, so it draws in a few calls.
 export function collapse(root) {

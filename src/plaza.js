@@ -98,7 +98,7 @@ export function sheet(park, x0, x1, z0, z1, tex) {
   const { step, w, heights } = park.d, i0 = Math.ceil((x0 + park.W / 2) / step), i1 = Math.floor((x1 + park.W / 2) / step), j0 = Math.ceil((z0 + park.H / 2) / step), j1 = Math.floor((z1 + park.H / 2) / step), p = [], uv = [], ix = [], n = i1 - i0 + 1
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = i * step - park.W / 2, z = j * step - park.H / 2, k = (j - j0) * n + i - i0; p.push(x, heights[j * w + i] / 10 + .06, z); uv.push((x - x0) / (x1 - x0), (z - z0) / (z1 - z0)); if (i < i1 && j < j1) ix.push(k, k + n, k + 1, k + n, k + n + 1, k + 1) }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals()
-  const m = new THREE.Mesh(g, std('#fff', .78, { map: tex, alphaTest: .5, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); m.receiveShadow = true; park.map.getContext('2d').drawImage(tex.image, x0, z0, x1 - x0, z1 - z0); return m
+  const m = new THREE.Mesh(g, std('#fff', .78, { map: tex, alphaTest: .5, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); m.receiveShadow = true; park.map.getContext('2d', { willReadFrequently: true }).drawImage(tex.image, x0, z0, x1 - x0, z1 - z0); return m
 }
 // Pale stone with pink tile, and green slate ribbons that sweep out from the pool.
 function paving(park, holes) {

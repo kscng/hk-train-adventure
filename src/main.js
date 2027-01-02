@@ -4,9 +4,11 @@ import { Train } from './train.js'
 import { Park } from './park.js'
 import { plan } from './trip.js'
 const $ = s => document.querySelector(s), touch = matchMedia('(pointer:coarse)').matches
+if (!$('#lite') && !sessionStorage.getItem('again')) { sessionStorage.setItem('again', 1); await fetch('./', { cache: 'reload' }); location.reload(); await new Promise(() => { }) }      // an older page with this newer code: get the newer page
 const PARKS = { DIS: ['disney', 'Disneyland'], OCP: ['ocean', 'Ocean Park'] }
 const save = { easy: true, voice: true, stars: 0, at: 'ADM', stamps: {}, ...JSON.parse(localStorage.getItem('hk-train') || '{}') }, keep = () => localStorage.setItem('hk-train', JSON.stringify(save))
 const gl = new THREE.WebGLRenderer({ canvas: $('#view'), antialias: true, powerPreference: 'high-performance' }); gl.shadowMap.enabled = !LITE
+$('#view').addEventListener('webglcontextlost', () => { const b = $('#load'); b.textContent = 'The pictures stopped. Tap here to start again.'; b.hidden = false; b.onclick = () => location.reload() })
 let mode = null, legs = [], dpr = Math.min(devicePixelRatio, LITE ? 1 : touch ? 1.5 : 2)
 const fit = () => { gl.setPixelRatio(dpr); gl.setSize(innerWidth, innerHeight, false); if (mode) { mode.cam.aspect = innerWidth / innerHeight; mode.cam.updateProjectionMatrix() } }; addEventListener('resize', fit)
 
@@ -124,9 +126,9 @@ try {
   const [c, m] = await Promise.all([new City().load(), fetch('data/mtr.json').then(r => r.json())]); G.city = c; G.mtr = m; if (!m.stations[save.at]) save.at = 'ADM'; drawMap($('#netmap'), m, PARKS, id => travel(id))
   const card = (t, sub, bg, f) => { const b = document.createElement('button'); b.className = 'trip'; b.style.background = bg; b.textContent = t; const s = document.createElement('small'); s.textContent = sub; b.append(s); b.onclick = f; $('#trips').append(b) }
   card('Train to Disneyland', 'From Sunny Bay, one stop', '#b92d79', () => travel('DIS', 'SUN')); card('Train to Ocean Park', 'From Admiralty, one stop', '#1a6f9e', () => travel('OCP', 'ADM')); card('Play in Disneyland', 'Skip the train', '#6b4aa0', () => enter('disney')); card('Play in Ocean Park', 'Skip the train', '#1f7a4d', () => enter('ocean'))
-  home(); gl.setAnimationLoop(frame)
+  home(); gl.setAnimationLoop(frame); sessionStorage.removeItem('again')
   const back = JSON.parse(sessionStorage.getItem('back')); sessionStorage.removeItem('back')      // just switched to light graphics: carry on from the same place
   if (back?.length > 3) enter(back[0]).then(() => { if (mode) { const [, x, z, yaw] = back, p = mode.me.position; p.set(x, mode.height(x, z), z); mode.yaw = yaw; G.toast('Lighter graphics are on, so it runs smoother', 4000) } }); else if (back) { legs = back[1]; play(() => new Train(G, legs[0])) }
   // Keep a copy for playing without internet. Not on localhost, where it would hide new changes (add ?offline to try it there).
-  if (navigator.serviceWorker && (!/^(localhost|127\.)/.test(location.hostname) || location.search === '?offline')) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => { $('#offline').textContent = 'Saved on this device: you can play without internet.' }).catch(e => console.warn('No offline copy', e))
+  if (navigator.serviceWorker && (!/^(localhost|127\.)/.test(location.hostname) || location.search === '?offline')) navigator.serviceWorker.register('sw.js').then(r => { if (r.waiting && r.active) { navigator.serviceWorker.addEventListener('controllerchange', () => mode || location.reload()); r.waiting.postMessage('go') } return navigator.serviceWorker.ready }).then(() => { $('#offline').textContent = 'Saved on this device: you can play without internet.' }).catch(e => console.warn('No offline copy', e))
 } catch (e) { console.error(e); $('#load').textContent = 'The map files did not load. Start the game with “npm start”, then reload.' }

@@ -54,7 +54,7 @@ export function makeCab() {
     update(dt, { v, go, brake, horn, doors, lines }) {
       const ease = (o, k, to, f = 14) => o[k] += (to - o[k]) * Math.min(1, dt * f); needles[0].rotation.z = (225 - clamp(v, 0, 100) * 2.7) * Math.PI / 180; needles[1].rotation.z += ((225 - (brake ? 8 : go ? 1 : 3) * 27) * Math.PI / 180 - needles[1].rotation.z) * Math.min(1, dt * 5); ease(lever.rotation, 'y', go ? -.12 : brake ? .6 : .25, 8)
       for (const [id, on, glow] of [['go', go, doors !== 'arrived'], ['brake', brake, v > 1], ['horn', horn], ['open', false, doors === 'arrived'], ['close', false, doors === 'doors']]) { ease(btn[id].position, 'z', on ? -.03 : 0); btn[id].m.emissiveIntensity = on ? .9 : glow ? .45 : .1 }
-      const key = lines.join('|'); if (key !== was) { was = key; const c = scr.getContext('2d'); c.fillStyle = '#071a22'; c.fillRect(0, 0, 512, 300); c.textAlign = 'center'; lines.forEach((t, i) => { let z = [40, 46, 62][i]; c.fillStyle = ['#8fd6ff', '#ffffff', '#ffd45a'][i]; do c.font = `700 ${z}px "Avenir Next","PingFang HK",sans-serif`; while (c.measureText(t).width > 480 && --z > 14); c.fillText(t, 256, [66, 148, 250][i]) }); st.needsUpdate = true }
+      const key = lines.join('|'); if (key !== was) { was = key; const c = scr.getContext('2d', { willReadFrequently: true }); c.fillStyle = '#071a22'; c.fillRect(0, 0, 512, 300); c.textAlign = 'center'; lines.forEach((t, i) => { let z = [40, 46, 62][i]; c.fillStyle = ['#8fd6ff', '#ffffff', '#ffd45a'][i]; do c.font = `700 ${z}px "Avenir Next","PingFang HK",sans-serif`; while (c.measureText(t).width > 480 && --z > 14); c.fillText(t, 256, [66, 148, 250][i]) }); st.needsUpdate = true }
     }
   })
 }

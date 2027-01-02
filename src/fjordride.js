@@ -107,7 +107,7 @@ function chute(P, L) {
   const g = new V.BufferGeometry(); g.setAttribute('position', new V.Float32BufferAttribute(p, 3)); g.setAttribute('color', new V.Float32BufferAttribute(c, 3)); g.setIndex(ix); return new V.Mesh(g, new V.MeshBasicMaterial({ vertexColors: true, side: 2, toneMapped: false }))
 }
 
-const dot = () => { if (!globalThis.document) return null; const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.arc(16, 16, 15, 0, 7); x.fill(); return new V.CanvasTexture(c) }
+const dot = () => { if (!globalThis.document) return null; const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.arc(16, 16, 15, 0, 7); x.fill(); return new V.CanvasTexture(c) }
 
 export function fjordRide(G) {
   const S = { t: 0, hit: {} }; let said = 0, clock = 0, was = -1, beat = -1, wet = false, ramp, spray, sp = 9

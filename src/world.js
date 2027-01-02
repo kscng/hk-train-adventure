@@ -76,7 +76,7 @@ export function sweep(parent, path, s0, s1, ds, section, mat, { close = false, p
   }
 }
 export function sign(lines, { bg = '#fff', fg = '#1b2733', w = 512, h = 128, bar } = {}) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d')
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true })
   g.fillStyle = bg; g.fillRect(0, 0, w, h); if (bar) { g.fillStyle = bar; g.fillRect(0, h - 14, w, 14) }
   g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'
   const use = lines.filter(Boolean), room = h - (bar ? 14 : 0)

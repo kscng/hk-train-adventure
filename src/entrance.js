@@ -84,7 +84,7 @@ function paving(park) {
   const walk = canvasTex(1024, 1024, (c, w) => { const u = w / 27; c.scale(u, u); c.fillStyle = '#6d5046'; c.fillRect(0, 0, 27, 27); bricks(c, 0, 0, 27, 27, .36, .18); for (const z of [0, 13.5]) { c.fillStyle = cream; c.fillRect(0, z, 27, 1.1); c.fillStyle = teal; c.fillRect(0, z + .4, 27, .3) } for (const x of [3, 22.9]) { c.fillStyle = cream; c.fillRect(x, 0, 1.1, 27) } })
   walk.wrapS = walk.wrapT = THREE.RepeatWrapping; walk.repeat.set(1, 110 / 27)
   const g = new THREE.Group(), lay = (w, h, x, z, map, y, o) => { const m = part(g, new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2), std('#fff', .72, { map, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, ...o }), x, y, z); m.castShadow = false; m.receiveShadow = true }
-  lay(27, 110, X, -394 + 55, walk, 9.05); lay(x1 - x0, z1 - z0, (x0 + x1) / 2, (z0 + z1) / 2, stone, 9.07, { alphaTest: .5 }); const c = park.map.getContext('2d'); c.fillStyle = '#9a6a59'; c.fillRect(X - 13.5, -394, 27, 110); c.drawImage(stone.image, x0, z0, x1 - x0, z1 - z0); return g
+  lay(27, 110, X, -394 + 55, walk, 9.05); lay(x1 - x0, z1 - z0, (x0 + x1) / 2, (z0 + z1) / 2, stone, 9.07, { alphaTest: .5 }); const c = park.map.getContext('2d', { willReadFrequently: true }); c.fillStyle = '#9a6a59'; c.fillRect(X - 13.5, -394, 27, 110); c.drawImage(stone.image, x0, z0, x1 - x0, z1 - z0); return g
 }
 
 function avenue(park, block) {

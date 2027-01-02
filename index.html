@@ -29,4 +29,19 @@ h1{font-size:clamp(24px,4vw,40px);margin:0;line-height:1.1;text-wrap:balance}#ho
 <div id="home" hidden><header><div><h1>Where shall we go today?</h1><p id="where"></p></div><div><button class="soft" id="zoom"></button> <button class="soft" id="easy"></button> <button class="soft" id="voice"></button> <button class="soft" id="lite"></button></div></header><div id="mapbox"><svg id="netmap" role="img" aria-label="Map of the MTR. Tap a station to go there."></svg></div><div id="trips"></div><footer><b id="offline"></b> Map data © OpenStreetMap contributors. Terrain and station data © HKSAR Government. A home-made game, not connected with Disney, Ocean Park or MTR.</footer></div>
 <div id="places" hidden><div><h2></h2><span id="count"></span><div id="list"></div><button class="soft" id="shut">Close</button></div></div>
 <div id="load">Getting the trains ready…</div>
+<script>
+// If the game cannot start (say, half of it is from an older version), fetch it all again once; if that does not help, say why.
+const trouble = async e => {
+  if (window.G) return; const box = document.querySelector('#load'), why = e.message || e.reason?.message || 'A file did not arrive: ' + (e.target.src || '')
+  if (/WebGL/.test(why)) { box.textContent = 'This device has paused 3D pictures. Close every browser window and open the game again, or tap here.'; box.onclick = () => location.reload(); return }
+  if (sessionStorage.getItem('again')) { box.textContent = 'The game could not start. Check the internet, then tap here to try again. (' + why + ')'; box.onclick = () => { sessionStorage.removeItem('again'); location.reload() }; return }
+  sessionStorage.setItem('again', 1); box.textContent = 'Getting the newest version…'
+  try {
+    await (await navigator.serviceWorker?.getRegistration())?.unregister(); for (const k of await caches.keys()) if (k.startsWith('hk-train-')) await caches.delete(k)
+    const files = JSON.parse((await (await fetch('sw.js', { cache: 'reload' })).text()).match(/FILES = (.*)/)[1]); await Promise.all(files.filter(f => /^(\.\/|src|vendor)/.test(f)).map(f => fetch(f, { cache: 'reload' })))
+  } catch (x) { console.warn(x) }
+  location.reload()
+}
+addEventListener('error', trouble, true); addEventListener('unhandledrejection', trouble)
+</script>
 <script type="module" src="src/main.js"></script></body></html>

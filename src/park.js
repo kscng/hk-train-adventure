@@ -53,7 +53,7 @@ export class Park {
   ground() {
     const { d, W, H } = this, k = Math.min(3, (LITE ? 1600 : 4096) / Math.max(W, H)), c = document.createElement('canvas'); c.width = W * k; c.height = H * k
     const m = document.createElement('canvas'); m.width = W; m.height = H          // 1 m walking map: white = can walk
-    const g = c.getContext('2d'), q = m.getContext('2d', { willReadFrequently: true }), pal = { water: '#4aa3bd', wood: '#557d3d', grass: '#7fa851', sand: '#ecd9a0', flower: '#f0a0b8', plaza: '#ecd8bd', parking: '#b9bbb8' }
+    const g = c.getContext('2d', { willReadFrequently: true }), q = m.getContext('2d', { willReadFrequently: true }), pal = { water: '#4aa3bd', wood: '#557d3d', grass: '#7fa851', sand: '#ecd9a0', flower: '#f0a0b8', plaza: '#ecd8bd', parking: '#b9bbb8' }
     g.scale(k, k); for (const a of [g, q]) a.translate(W / 2, H / 2)
     const poly = (a, p, close) => { a.beginPath(); for (let i = 0; i < p.length; i += 2) a.lineTo(p[i], p[i + 1]); if (close) a.closePath() }
     g.fillStyle = '#8fb065'; g.fillRect(-W, -H, 2 * W, 2 * H); q.fillStyle = '#fff'; q.fillRect(-W, -H, 2 * W, 2 * H)
