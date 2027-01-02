@@ -1,6 +1,23 @@
 // Shared pieces: paths, swept geometry, and the real Hong Kong terrain and buildings.
-import * as THREE from '../vendor/three.module.js'
-export { THREE }
+import * as ALL from '../vendor/three.module.js'
+// Light graphics for slow devices: chosen on the home screen (save.lite), otherwise guessed for small phones and tablets; main.js also turns it on when the game is measured to be slow.
+const old = () => { try { return JSON.parse(localStorage.getItem('hk-train') || '{}').lite } catch { } }
+export const LITE = !!(globalThis.localStorage && (old() ?? (matchMedia('(pointer:coarse)').matches && ((navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4))))
+// Every module takes THREE from here, so the light version swaps in simple shading and rounder-than-needed shapes with fewer sides, all in one place.
+const few = (n, min) => n <= min ? n : Math.max(min, Math.round(n * .6))
+export const THREE = !LITE ? ALL : { ...ALL,
+  MeshStandardMaterial: class extends ALL.MeshLambertMaterial { constructor({ roughness, metalness, roughnessMap, metalnessMap, envMap, envMapIntensity, ...o } = {}) { super(o) } },
+  SphereGeometry: class extends ALL.SphereGeometry { constructor(r, w = 32, h = 16, ...a) { super(r, few(w, 7), few(h, 5), ...a) } },
+  CylinderGeometry: class extends ALL.CylinderGeometry { constructor(a, b, h, n = 32, ...o) { super(a, b, h, few(n, 8), ...o) } },
+  TorusGeometry: class extends ALL.TorusGeometry { constructor(r, t, a = 12, b = 48, ...o) { super(r, t, few(a, 5), few(b, 12), ...o) } },
+  LatheGeometry: class extends ALL.LatheGeometry { constructor(p, n = 12, ...o) { super(p, few(n, 8), ...o) } },
+  ExtrudeGeometry: class extends ALL.ExtrudeGeometry { constructor(s, o = {}) { super(s, { ...o, curveSegments: few(o.curveSegments ?? 12, 4), bevelSegments: Math.min(o.bevelSegments ?? 3, 1) }) } }
+}
+// Hides things too small to notice from where you are. Uses layers, so it never fights with code that sets .visible.
+export function thin(root, cam) {
+  const c = new THREE.Vector3(), s = new THREE.Vector3()
+  root.traverse(o => { if (!(o.isMesh || o.isSprite) || !o.frustumCulled) return; if (o.isInstancedMesh ? !o.boundingSphere : o.isMesh && !o.geometry.boundingSphere) (o.isInstancedMesh ? o : o.geometry).computeBoundingSphere(); const b = o.isInstancedMesh ? o.boundingSphere : o.isMesh ? o.geometry.boundingSphere : { center: s.set(0, 0, 0), radius: 1 }; c.copy(b.center).applyMatrix4(o.matrixWorld); const r = b.radius * o.matrixWorld.getMaxScaleOnAxis(); o.layers.mask = c.distanceTo(cam) - r < 25 + r * 45 ? 1 : 0 })
+}
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 export const hash = n => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s) }
 export const lambert = (color, o = {}) => new THREE.MeshLambertMaterial({ color, ...o })

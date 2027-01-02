@@ -1,6 +1,6 @@
 // Sky with clouds, leafy trees, palms, and a helper that joins many small meshes into a few.
-import { THREE, hash } from './world.js'
-export const canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t }
+import { THREE, LITE, hash } from './world.js'
+export const canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); const k = LITE ? Math.min(1, 1024 / Math.max(w, h), Math.sqrt(4e5 / (w * h))) : 1, g = c.getContext('2d'); c.width = Math.ceil(w * k); c.height = Math.ceil(h * k); g.scale(c.width / w, c.height / h); draw(g, w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = LITE ? 1 : 8; return t }
 
 // Join everything under `root` that shares a material, so it draws in a few calls.
 export function collapse(root) {
@@ -17,23 +17,23 @@ export function collapse(root) {
 
 export function dome(scene) {
   const mat = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, uniforms: { t: { value: 0 }, night: { value: 0 }, sun: { value: new THREE.Vector3(.56, .76, -.32) } },
-    vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.); }',
+    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { t: { value: 0 }, night: { value: 0 }, sun: { value: new THREE.Vector3(.56, .76, -.32) } },
+    vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.); gl_Position.z = gl_Position.w; }',      // at the very back, and drawn after the solid things, so hidden sky costs nothing
     fragmentShader: `varying vec3 d; uniform float t, night; uniform vec3 sun;
       float h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
-      float fbm(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < 5; i++) { s += a * n(p); p = mat2(1.6,1.2,-1.2,1.6) * p; a *= .5; } return s; }
+      float fbm(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < ${LITE ? 3 : 5}; i++) { s += a * n(p); p = mat2(1.6,1.2,-1.2,1.6) * p; a *= .5; } return s; }
       void main(){ vec3 v = normalize(d); float y = max(v.y, 0.);
         vec3 c = mix(vec3(.47,.68,.86), vec3(.05,.19,.52), pow(y, .5)); float s = max(dot(v, normalize(sun)), 0.); c += vec3(1.,.85,.6) * (pow(s, 900.) * 6. + pow(s, 12.) * .12);
         vec2 p = v.xz / (y + .22) * 1.5 + t * .004; float f = fbm(p + 3.7), k = smoothstep(.43, .6, f), sh = fbm(p + normalize(sun).xz * .22 + 3.7);
         vec3 cl = mix(vec3(1.), vec3(.68,.74,.82), smoothstep(-.02, .22, sh - f + .28 * k - .08)); c = mix(c, cl, k * smoothstep(.0, .12, v.y) * .94);
-        c += vec3(.6) * smoothstep(.55, .9, fbm(p * vec2(.5, 2.6) + 11.)) * .35 * smoothstep(.1, .4, v.y);
+        ${LITE ? '' : 'c += vec3(.6) * smoothstep(.55, .9, fbm(p * vec2(.5, 2.6) + 11.)) * .35 * smoothstep(.1, .4, v.y);'}
         c = mix(c, vec3(.006,.012,.05) + vec3(.02,.03,.06) * k, night);
         gl_FragColor = vec4(c, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` })
-  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), mat); m.frustumCulled = false; m.renderOrder = -10; scene.add(m); return m
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), mat); m.frustumCulled = false; m.renderOrder = 10; scene.add(m); return m
 }
 
 // Leaf cards are lit as if they were one round canopy, which hides that they are flat.
@@ -51,7 +51,7 @@ function canopy(cards = 30, R = 1, lift = 4.1, big = 1) {
 // list: [x, z, size?]; grouped in 120 m cells so far ones are skipped.
 export function trees(list, height) {
   const out = new THREE.Group(), cells = new Map(); for (const p of list) { const k = Math.floor(p[0] / 120) + ',' + Math.floor(p[1] / 120); cells.has(k) || cells.set(k, []); cells.get(k).push(p) }
-  const leaf = canopy(), stem = new THREE.CylinderGeometry(.11, .24, 3.8, 7).translate(0, 1.8, 0), lm = soft(new THREE.MeshLambertMaterial({ map: leaves(), alphaTest: .42, side: THREE.DoubleSide })), sm = new THREE.MeshLambertMaterial({ color: '#6d5947' }), o = new THREE.Object3D(), c = new THREE.Color()
+  const leaf = LITE ? canopy(13, 1, 4.1, 1.5) : canopy(), stem = new THREE.CylinderGeometry(.11, .24, 3.8, 7).translate(0, 1.8, 0), lm = soft(new THREE.MeshLambertMaterial({ map: leaves(), alphaTest: .42, side: THREE.DoubleSide })), sm = new THREE.MeshLambertMaterial({ color: '#6d5947' }), o = new THREE.Object3D(), c = new THREE.Color()
   for (const l of cells.values()) {
     const a = new THREE.InstancedMesh(leaf, lm, l.length), b = new THREE.InstancedMesh(stem, sm, l.length)
     l.forEach(([x, z, size], i) => { const s = size || .85 + hash(x) * .85; o.position.set(x, height(x, z) - .1, z); o.scale.set(s, s * (.92 + hash(z) * .35), s); o.rotation.y = x * 7; o.updateMatrix(); a.setMatrixAt(i, o.matrix); b.setMatrixAt(i, o.matrix); a.setColorAt(i, c.setHSL(.17 + hash(x + z) * .09, .24, .5 + hash(z * 2) * .2)) })
@@ -61,7 +61,7 @@ export function trees(list, height) {
 }
 // Huge old shade trees with a wide, low crown.
 export function shadeTrees(list, height) {
-  const out = new THREE.Group(), lm = soft(new THREE.MeshLambertMaterial({ map: leaves(), alphaTest: .42, side: THREE.DoubleSide, color: '#8f9c86' })), crown = new THREE.InstancedMesh(canopy(330, 3.5, 6.6, 1.15), lm, list.length), g = new THREE.Group(), bark = new THREE.MeshLambertMaterial({ color: '#5a4c40' }), o = new THREE.Object3D()
+  const out = new THREE.Group(), lm = soft(new THREE.MeshLambertMaterial({ map: leaves(), alphaTest: .42, side: THREE.DoubleSide, color: '#8f9c86' })), crown = new THREE.InstancedMesh(LITE ? canopy(120, 3.5, 6.6, 1.8) : canopy(330, 3.5, 6.6, 1.15), lm, list.length), g = new THREE.Group(), bark = new THREE.MeshLambertMaterial({ color: '#5a4c40' }), o = new THREE.Object3D()
   list.forEach(([x, z], i) => { o.position.set(x, height(x, z), z); o.rotation.y = x * 3; o.scale.set(1, .9 + hash(x) * .2, 1); o.updateMatrix(); crown.setMatrixAt(i, o.matrix); for (let k = 0; k < 6; k++) { const a = k * 1.05 + x, c = new THREE.CatmullRomCurve3([[0, .4, 0], [Math.cos(a) * .25, 2.2, Math.sin(a) * .25], [Math.cos(a) * 1.5, 4.2, Math.sin(a) * 1.5], [Math.cos(a) * 3, 6, Math.sin(a) * 3]].map(p => new THREE.Vector3(p[0] + x, p[1] + height(x, z), p[2] + z))); const m = new THREE.Mesh(new THREE.TubeGeometry(c, 8, .2, 6), bark); g.add(m) } const t = new THREE.Mesh(new THREE.CylinderGeometry(.42, .62, 2.6, 10), bark); t.position.set(x, height(x, z) + 1.5, z); g.add(t) })
   crown.castShadow = crown.receiveShadow = true; out.add(crown, collapse(g)); return out
 }

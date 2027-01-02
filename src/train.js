@@ -1,5 +1,5 @@
 // Driving a train along one real MTR line.
-import { THREE, Path, sweep, sign, part, lambert, hash, clamp, dispose, sky, person } from './world.js'
+import { THREE, LITE, Path, sweep, sign, part, lambert, hash, clamp, dispose, sky, person } from './world.js'
 import { collapse, dome, trees, palms } from './nature.js'
 import { trainMaterials, resortCar, openDoors } from './resorttrain.js'
 import { cityMaterials, cityCar, ribs } from './citytrain.js'
@@ -18,17 +18,17 @@ export class Train {
       for (const q of [-.5, -.25, 0, .25, .5]) { const s = (i + q) * r.step, p = flat.pos(s), d = flat.dir(s), l = Math.hypot(d.x, d.z) || 1; for (const w of [-3.5, 0, 3.5]) { const h = G.city.height(p.x - d.z / l * w, p.z + d.x / l * w); if (h < v + 6) top = Math.max(top, h + .8) } }
       return top })
     this.path = new Path(r.x, y, r.z, r.step); this.s = r.at[this.i] + this.way * this.front
-    this.scene = new THREE.Scene(); this.far = 4200; this.light = sky(this.scene, this.far); this.cam = new THREE.PerspectiveCamera(62, 1, .25, 9000)
+    this.scene = new THREE.Scene(); this.far = LITE ? 1800 : 4200; this.light = sky(this.scene, this.far); this.cam = new THREE.PerspectiveCamera(62, 1, .25, LITE ? 2600 : 9000)
     this.resort = r.line === 'DRL'; this.doll = collapse(person('#ffffff', 1, 8)).children; this.fancy(); if (this.resort) this.banks()
-    this.city = G.city.view(this.scene, this.resort ? { bare: [-8965, 3760, -8575, 3892] } : {}); this.line3d = new THREE.Group(); this.scene.add(this.line3d); this.track()
+    this.city = G.city.view(this.scene, this.resort ? { bare: [-8965, 3760, -8575, 3892], ...(LITE && { far: 1400 }) } : LITE ? { far: 1400 } : {}); this.line3d = new THREE.Group(); this.scene.add(this.line3d); this.track()
     this.cars = Array.from({ length: this.size }, (_, k) => { const head = k === 0 ? -1 : k === this.size - 1 ? 1 : 0, c = this.resort ? resortCar(this.paint ||= trainMaterials(), head, k, person) : cityCar(this.paint ||= cityMaterials(), head); this.scene.add(c); return c }); this.cab = makeCab(); this.scene.add(this.cab); if (G.view) this.view = Math.min(G.view, this.views.length - 1)
     this.stops = new Map(); const p = this.path.pos(this.s); this.city.update(p.x, p.z, 400); this.arrive(true); this.camera(1)
   }
   get views() { return this.resort ? ['Outside', 'Drive inside', 'From the sky', 'Ride inside'] : ['Outside', 'Drive inside', 'From the sky'] }
   look() { this.G.view = this.view = (this.view + 1) % this.views.length; this.yaw = this.pitch = 0; this.G.hud() }
   fancy() {       // real sky, shadows and reflections
-    const { G, light: { sun, hemi } } = this; this.sky = dome(this.scene); hemi.intensity = 1.3; sun.intensity = 3; sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); const c = sun.shadow.camera; c.left = c.bottom = -75; c.right = c.top = 75; c.near = 10; c.far = 420; sun.shadow.bias = -.0006; sun.shadow.normalBias = .1
-    if (G.gl) { const p = new THREE.PMREMGenerator(G.gl), q = new THREE.Scene(); dome(q); this.env = p.fromScene(q, 0, .1, 10); this.scene.environment = this.env.texture; this.scene.environmentIntensity = .6; dispose(q); p.dispose() }
+    const { G, light: { sun, hemi } } = this; this.sky = dome(this.scene); hemi.intensity = LITE ? 2.1 : 1.3; sun.intensity = 3; sun.castShadow = !LITE; sun.shadow.mapSize.set(2048, 2048); const c = sun.shadow.camera; c.left = c.bottom = -75; c.right = c.top = 75; c.near = 10; c.far = 420; sun.shadow.bias = -.0006; sun.shadow.normalBias = .1
+    if (G.gl && !LITE) { const p = new THREE.PMREMGenerator(G.gl), q = new THREE.Scene(); dome(q); this.env = p.fromScene(q, 0, .1, 10); this.scene.environment = this.env.texture; this.scene.environmentIntensity = .6; dispose(q); p.dispose() }
   }
   banks() {       // the Disneyland line has green banks, trees and palms
     const { G, path } = this, bank = lambert('#6d9748', { side: 2 }), wood = [], bush = [], g = new THREE.Group(), R = new Map(), at = (s, r) => { const p = path.pos(s), d = path.dir(s), l = Math.hypot(d.x, d.z); return [p.x - d.z / l * r, p.z + d.x / l * r, p.y] }
@@ -137,7 +137,7 @@ export class Train {
     const { path, way, cam, s } = this, d = new THREE.Vector3(), at = new THREE.Vector3()
     this.cars.forEach((c, k) => { path.place(c, s - way * (k + .5) * CAR, way, .12); c.visible = this.view !== 1 || k > 0 }); path.place(this.cab, s - way * .5 * CAR, way, .12); this.cab.visible = this.view === 1; const fov = this.view % 2 ? clamp(Math.atan(Math.tan(.62) / cam.aspect) * 114.6, 62, 96) : 62; if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix() }
     if (inp) { this.yaw += inp.lookX * .005; this.pitch = clamp(this.pitch + inp.lookY * .004, -.5, .7); if (!inp.looking && this.view !== 3) { this.yaw *= 1 - Math.min(1, dt * 1.2); this.pitch *= 1 - Math.min(1, dt * 1.2) } }
-    const dark = this.under(s - way * 8); if (dark !== this.dark) { this.dark = dark; this.city.group.visible = !dark; const c = dark ? '#151b21' : '#bfe3f0'; this.scene.fog.color.set(c); this.scene.background.set(dark ? c : '#a9dcf2'); this.scene.fog.near = dark ? 30 : this.far * .35; this.scene.fog.far = dark ? 420 : this.far; this.light.hemi.intensity = dark ? 3.4 : this.sky ? 1.3 : 1.9; this.light.sun.intensity = dark ? .9 : this.sky ? 3 : 2.3; if (this.sky) { this.sky.visible = !dark; if (this.green) this.green.visible = !dark; this.scene.environmentIntensity = dark ? .15 : .6 } }
+    const dark = this.under(s - way * 8); if (dark !== this.dark) { this.dark = dark; this.city.group.visible = !dark; const c = dark ? '#151b21' : '#bfe3f0'; this.scene.fog.color.set(c); this.scene.background.set(dark ? c : '#a9dcf2'); this.scene.fog.near = dark ? 30 : this.far * .35; this.scene.fog.far = dark ? 420 : this.far; this.light.hemi.intensity = dark ? 3.4 : LITE ? 2.1 : 1.3; this.light.sun.intensity = dark ? .9 : this.sky ? 3 : 2.3; if (this.sky) { this.sky.visible = !dark; if (this.green) this.green.visible = !dark; this.scene.environmentIntensity = dark ? .15 : .6 } }
     if (this.sky) { path.pos(s - way * 20, this.light.sun.target.position); this.light.sun.position.copy(this.light.sun.target.position).add(at.set(70, 120, 60)) }
     if (this.view % 2) {       // in the driver's seat, or standing among the passengers
       const cab = this.view === 1, o = cab ? this.cab : this.cars[1]; o.updateMatrixWorld(); o.localToWorld(cam.position.copy(cab ? EYE : at.set(.34, 2.66, 7.3))); cam.quaternion.copy(o.quaternion); cam.rotateY(-this.yaw - (cab ? cam.aspect < 1 ? .32 : .2 : -.05)); cam.rotateX(-this.pitch - (cab ? .33 : .06)); return

@@ -1,6 +1,6 @@
 // The ticket gates, flower bank and brick railway station at the front of the park, built from two photos on the real map layout.
 // Local frame: origin on the railway, x to the right as you walk in, z towards the visitor, y = 0 on the ground.
-import { THREE, part, hash } from './world.js'
+import { THREE, LITE, part, hash } from './world.js'
 import { canvasTex, collapse, shadeTrees } from './nature.js'
 import { sheet } from './plaza.js'
 export const O = [367.7, -202.5]
@@ -102,7 +102,7 @@ function bank(M) {
   const lawn = rep(canvasTex(256, 256, (q, w) => { q.fillStyle = '#6d9a3e'; q.fillRect(0, 0, w, w); for (let i = 0; i < 4200; i++) { q.fillStyle = `hsl(${82 + hash(i) * 20},45%,${30 + hash(i + 1) * 18}%)`; q.fillRect(hash(i + 2) * w, hash(i + 3) * w, 2, 5) } }), 1); const turf = part(g, geo, std('#fff', .95, { map: lawn })); turf.receiveShadow = true
   // plants: one little bush each, coloured from the picture
   const list = [], px4 = c.getImageData(0, 0, W, H).data, add = (x, t, s, k) => { const [a, b, z] = at(x, t); list.push([a, b + s * .25, z, s, k]) }
-  for (let x = -24; x < 24; x += .21) for (let t = .03; t < .97; t += .024) { const X = x + (hash(x * 9 + t * 71) - .5) * .14, i = (Math.floor(H * (1 - t)) * W + Math.floor((X + 27) * px)) * 4; if (px4[i + 3] > 128) add(X, t, .17, new THREE.Color(`rgb(${px4[i]},${px4[i + 1]},${px4[i + 2]})`).offsetHSL((hash(X) - .5) * .02, 0, (hash(t * 50 + X) - .5) * .09)) }
+  const step = LITE ? 1.6 : 1; for (let x = -24; x < 24; x += .21 * step) for (let t = .03; t < .97; t += .024 * step) { const X = x + (hash(x * 9 + t * 71) - .5) * .14, i = (Math.floor(H * (1 - t)) * W + Math.floor((X + 27) * px)) * 4; if (px4[i + 3] > 128) add(X, t, .17 * step, new THREE.Color(`rgb(${px4[i]},${px4[i + 1]},${px4[i + 2]})`).offsetHSL((hash(X) - .5) * .02, 0, (hash(t * 50 + X) - .5) * .09)) }
   const green = new THREE.Color(), hedge = (fn, n, s = .36) => { for (let i = 0; i <= n; i++) { const [x, t] = fn(i / n); if (t > .01 && t < 1 && Math.abs(x) < 26.6) add(x, t, s * (.9 + hash(i) * .2), green.setHSL(.26 + hash(i) * .03, .6, .1 + hash(i + 7) * .05).clone()) } }
   for (const r of [1.06, 1.1]) hedge(k => { const a = k * 6.2832; return [Math.cos(a) * 8 * r, .47 + Math.sin(a) * .43 * r] }, 230); for (const s of [-1, 1]) for (const o of [0, .035, .07]) { hedge(k => [s * (8.6 + k * 18), .9 - .62 * k * k + o], 95); hedge(k => [s * (9.2 + k * 17), .17 + .42 * Math.sin(k * 2.6) * (1 - k * .3) + o], 95) } for (const t of [.95, .99]) hedge(k => [-26.5 + 53 * k, t], 230, .42)
   const m = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial(), list.length), o = new THREE.Object3D(); list.forEach(([x, y, z, s, k], i) => { o.position.set(x, y, z); o.rotation.set(i, i * 2, 0); o.scale.setScalar(s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, k) }); m.castShadow = m.receiveShadow = true; g.add(m)

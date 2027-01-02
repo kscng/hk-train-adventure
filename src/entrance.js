@@ -1,6 +1,6 @@
 // The welcome arch, plaza, avenue and fountain outside Disneyland Resort station, built from a photo.
 // Arch sizes are metres read off the photo (a person by the post = 1.7 m), then scaled by K to fill the real gap between the hedges.
-import { THREE, part, hash } from './world.js'
+import { THREE, LITE, part, hash } from './world.js'
 import { canvasTex, collapse, palms, hedge as hedgeBox, hedgeMat } from './nature.js'
 import { plaza, F } from './plaza.js'
 import { parkFront } from './station.js'
@@ -67,7 +67,7 @@ function arch() {
 // Patterned stone plaza, drawn from above. Canvas covers x0..x1, z0..z1 in metres.
 function paving(park) {
   const [x0, x1, z0, z1] = [434, 600, -441.5, -394], k = 34, holes = park.d.areas.filter(a => a.k === 'wood'), pink = '#b98573', cream = '#cbbfa9', teal = '#5f7c7b', brick = ['#8d5b4b', '#96634f', '#85523f', '#9c6a57', '#7f5347']
-  const bricks = (c, X0, Z0, X1, Z1, L = .3, D = .15) => { let r = 0; for (let z = Z0; z < Z1; z += D, r++) for (let x = X0 - (r % 2) * L / 2; x < X1; x += L) { c.fillStyle = brick[Math.floor(hash(x * 3.1 + z * 7.7) * 5)]; c.fillRect(x + .012, z + .012, L - .024, D - .024) } }
+  const bricks = (c, X0, Z0, X1, Z1, L = .3, D = .15) => { if (LITE) { L *= 2; D *= 2 } let r = 0; for (let z = Z0; z < Z1; z += D, r++) for (let x = X0 - (r % 2) * L / 2; x < X1; x += L) { c.fillStyle = brick[Math.floor(hash(x * 3.1 + z * 7.7) * 5)]; c.fillRect(x + .012, z + .012, L - .024, D - .024) } }
   const stone = canvasTex(4096, Math.round((z1 - z0) / (x1 - x0) * 4096), (c, w, h) => {
     const u = w / (x1 - x0); c.scale(u, u); c.translate(-x0, -z0); c.fillStyle = '#6d5046'; c.fillRect(x0, z0, x1 - x0, z1 - z0); bricks(c, x0, z0, x1, z1)
     const cx = X, cz = -417.5, ring = (r, f, e) => { c.beginPath(); c.arc(cx, cz, r, 0, 7); c.fillStyle = f; c.fill(); if (e) { c.lineWidth = .09; c.strokeStyle = e; c.stroke() } }
@@ -78,7 +78,7 @@ function paving(park) {
       c.beginPath(); c.moveTo(1, 0); c.bezierCurveTo(5.4, 2.6, 10, 2.3, 15.6, -2.6); c.bezierCurveTo(12, 4.6, 5.4, 4.9, 1, 0); c.fillStyle = teal; c.fill(); c.restore() }
     c.save(); c.beginPath(); c.arc(cx, cz, 13.1, 0, 7); c.clip(); c.strokeStyle = 'rgba(70,52,46,.3)'; c.lineWidth = .025; for (let r = 1; r < 13; r += .85) { c.beginPath(); c.arc(cx, cz, r, 0, 7); c.stroke(); for (let a = 0, n = Math.round(r * 6.28 / 1.2); a < n; a++) { const q = (a + hash(r) * 1) / n * 6.283; c.beginPath(); c.moveTo(cx + Math.cos(q) * r, cz + Math.sin(q) * r); c.lineTo(cx + Math.cos(q) * (r + .85), cz + Math.sin(q) * (r + .85)); c.stroke() } } c.restore()
     ring(2.9, '#8d6c70', '#6c5156'); ring(2, '#a5807f', '#6c5156'); ring(.9, '#8d6c70', '#6c5156')
-    for (let i = 0; i < 26000; i++) { c.fillStyle = hash(i) < .5 ? 'rgba(255,240,220,.06)' : 'rgba(30,20,20,.07)'; const s = .04 + hash(i + .5) ** 3 * .3; c.beginPath(); c.ellipse(x0 + hash(i + .1) * (x1 - x0), z0 + hash(i + .2) * (z1 - z0), s, s * .6, i, 0, 7); c.fill() }
+    for (let i = 0; i < (LITE ? 5000 : 26000); i++) { c.fillStyle = hash(i) < .5 ? 'rgba(255,240,220,.06)' : 'rgba(30,20,20,.07)'; const s = .04 + hash(i + .5) ** 3 * .3; c.beginPath(); c.ellipse(x0 + hash(i + .1) * (x1 - x0), z0 + hash(i + .2) * (z1 - z0), s, s * .6, i, 0, 7); c.fill() }
     c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000'; for (const a of holes) { c.beginPath(); for (let i = 0; i < a.p.length; i += 2) c.lineTo(a.p[i], a.p[i + 1]); c.fill() } c.fillRect(x0, -427, 482 - x0, 40); for (const s of [-1, 1]) c.fillRect(s < 0 ? x0 : X + 13.6, -403, X - 13.6 - x0 + (s > 0 ? 99 : 0), 12)
   })
   const walk = canvasTex(1024, 1024, (c, w) => { const u = w / 27; c.scale(u, u); c.fillStyle = '#6d5046'; c.fillRect(0, 0, 27, 27); bricks(c, 0, 0, 27, 27, .36, .18); for (const z of [0, 13.5]) { c.fillStyle = cream; c.fillRect(0, z, 27, 1.1); c.fillStyle = teal; c.fillRect(0, z + .4, 27, .3) } for (const x of [3, 22.9]) { c.fillStyle = cream; c.fillRect(x, 0, 1.1, 27) } })

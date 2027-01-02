@@ -11,7 +11,7 @@ export const dockOut = (x, z) => [DK[0] + U[0] * x + N[0] * z, DK[1] + U[1] * x 
 export const DOCK_Y = WATER + .9, onDock = (X, Z, m = 0) => { const [x, z] = dockIn(X, Z); return Math.abs(x) < 12 + m && z > -11 - m && z < 1.6 + m }
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
 const inside = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > z) !== (p[j + 1] > z) && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c }
-export const toLine = (p, x, z, loop) => { let m = 1e9; for (let i = 0; i + (loop ? 0 : 3) < p.length; i += 2) { const a = p[i], b = p[i + 1], c = p[(i + 2) % p.length] - a, d = p[(i + 3) % p.length] - b, t = clamp(((x - a) * c + (z - b) * d) / (c * c + d * d || 1), 0, 1); m = Math.min(m, Math.hypot(a + c * t - x, b + d * t - z)) } return m }
+export const toLine = (p, x, z, loop) => { let m = 1e18; for (let i = 0; i + (loop ? 0 : 3) < p.length; i += 2) { const a = p[i], b = p[i + 1], c = p[(i + 2) % p.length] - a, d = p[(i + 3) % p.length] - b, k = ((x - a) * c + (z - b) * d) / (c * c + d * d || 1), t = k < 0 ? 0 : k > 1 ? 1 : k, e = a + c * t - x, f = b + d * t - z, q = e * e + f * f; if (q < m) m = q } return Math.sqrt(m) }      // squared until the end: this runs a few million times
 
 export function river(d, old) {       // old(x, z): the height of the ground before
   const at = (k, x, z) => d.areas.find(a => a.k === k && a.p.length > (k === 'water' ? 90 : 20) && inside(a.p, x, z)).p

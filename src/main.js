@@ -1,13 +1,13 @@
 import { AT, drawMap } from './map.js'
-import { THREE, City } from './world.js'
+import { THREE, LITE, City } from './world.js'
 import { Train } from './train.js'
 import { Park } from './park.js'
 import { plan } from './trip.js'
 const $ = s => document.querySelector(s), touch = matchMedia('(pointer:coarse)').matches
 const PARKS = { DIS: ['disney', 'Disneyland'], OCP: ['ocean', 'Ocean Park'] }
 const save = { easy: true, voice: true, stars: 0, at: 'ADM', stamps: {}, ...JSON.parse(localStorage.getItem('hk-train') || '{}') }, keep = () => localStorage.setItem('hk-train', JSON.stringify(save))
-const gl = new THREE.WebGLRenderer({ canvas: $('#view'), antialias: true, powerPreference: 'high-performance' }); gl.shadowMap.enabled = true
-let mode = null, legs = [], dpr = Math.min(devicePixelRatio, touch ? 1.5 : 2)
+const gl = new THREE.WebGLRenderer({ canvas: $('#view'), antialias: true, powerPreference: 'high-performance' }); gl.shadowMap.enabled = !LITE
+let mode = null, legs = [], dpr = Math.min(devicePixelRatio, LITE ? 1 : touch ? 1.5 : 2)
 const fit = () => { gl.setPixelRatio(dpr); gl.setSize(innerWidth, innerHeight, false); if (mode) { mode.cam.aspect = innerWidth / innerHeight; mode.cam.updateProjectionMatrix() } }; addEventListener('resize', fit)
 
 // ---- sound and voice
@@ -74,7 +74,7 @@ const enter = async key => play(async () => new Park(G, key, await (await fetch(
 function travel(to, from = save.at) { if (to === from) return PARKS[to] ? enter(PARKS[to][0]) : null; legs = plan(G.mtr, from, to); while (legs[0]?.walk) { G.here(legs[0].to); legs.shift() } if (!legs.length) return home(); play(() => new Train(G, legs[0])) }
 function home() {
   mode?.dispose(); mode = G.mode = null; speechSynthesis?.cancel(); $('#hud').hidden = $('#places').hidden = true; $('#home').hidden = false; $('#load').hidden = true
-  $('#where').textContent = `You are at ${G.mtr.stations[save.at].en}. Tap any station to drive there. Stars: ${save.stars}`; $('#easy').textContent = save.easy ? 'Easy stopping: on' : 'Easy stopping: off'; $('#voice').textContent = save.voice ? 'Voice: on' : 'Voice: off'
+  $('#where').textContent = `You are at ${G.mtr.stations[save.at].en}. Tap any station to drive there. Stars: ${save.stars}`; $('#easy').textContent = save.easy ? 'Easy stopping: on' : 'Easy stopping: off'; $('#voice').textContent = save.voice ? 'Voice: on' : 'Voice: off'; $('#lite').textContent = LITE ? 'Graphics: light' : 'Graphics: full'
   $('#pin')?.setAttribute('transform', `translate(${AT[save.at].slice(0, 2)})`); size()
 }
 let big = null      // map size: null = whatever suits the screen
@@ -88,7 +88,7 @@ function places() {
   const got = save.stamps[mode.key] || [], seen = new Set(); $('#places h2').textContent = 'Where next?'; $('#count').textContent = 'Tap a place to go straight there. Gold means you have the stamp.'
   $('#list').replaceChildren(...mode.spots.filter(s => !seen.has(s.id || s.n) && seen.add(s.id || s.n)).sort((a, b) => !!b.exit - !!a.exit || (b.big || 0) - (a.big || 0)).map(s => { const b = document.createElement('button'); b.textContent = s.id || s.n; const z = document.createElement('small'); z.textContent = [s.zh, s.exit ? '' : s.verb].filter(Boolean).join(' · '); b.append(z); b.className = got.includes(s.id || s.n) ? 'got' : ''; b.onclick = () => { mode.goTo(s); $('#places').hidden = true }; return b })); $('#places').hidden = false
 }
-$('#shut').onclick = () => $('#places').hidden = true; $('#easy').onclick = () => { save.easy = !save.easy; keep(); home() }; $('#voice').onclick = () => { save.voice = !save.voice; keep(); home() }; $('#act').onclick = () => { mode?.action(); $('#act').blur() }
+$('#shut').onclick = () => $('#places').hidden = true; $('#easy').onclick = () => { save.easy = !save.easy; keep(); home() }; $('#voice').onclick = () => { save.voice = !save.voice; keep(); home() }; $('#lite').onclick = () => { save.lite = !LITE; keep(); location.reload() }; $('#act').onclick = () => { mode?.action(); $('#act').blur() }
 
 // ---- controls
 const keys = {}, inp = { lookX: 0, lookY: 0 }, held = {}; let drag = null, stick = [0, 0]
@@ -109,9 +109,15 @@ function mini() {
 }
 let last = performance.now(), slow = 0
 function input() { const K = (...a) => a.some(k => keys[k]) ? 1 : 0; inp.go = held.go || (!held.wait && K('KeyW', 'ArrowUp', 'Space')); inp.brake = held.brake || K('KeyS', 'ArrowDown'); inp.horn = held.horn; inp.x = K('KeyD') - K('KeyA') + stick[0]; inp.y = K('KeyW', 'ArrowUp') - K('KeyS', 'ArrowDown') + stick[1]; inp.turn = K('ArrowRight') - K('ArrowLeft'); inp.run = K('ShiftLeft', 'ShiftRight') || (touch && Math.hypot(...stick) > .95); inp.looking = !!drag }
+// Adds up the time spent on slow pictures. First draw fewer dots; if that is not enough, switch to light graphics, once, unless the player chose for themselves.
+function pace(real) {
+  if (real > 1) return; slow = real > .036 ? slow + real : Math.max(0, slow - real * 2); if (slow < 2) return
+  const low = LITE ? .6 : .8; if (dpr > low) { dpr = Math.max(low, dpr * .8); slow = 0; fit() } else if (!LITE && save.lite === undefined && real > .045 && slow > 4 && !(mode instanceof Park && mode.on)) { if (mode instanceof Park) { const p = mode.me.position; lighten([mode.key, p.x, p.z, mode.yaw]) } else if (mode.state !== 'drive') lighten(['train', legs]) }
+}
+function lighten(back) { save.lite = true; keep(); sessionStorage.setItem('back', JSON.stringify(back)); location.reload() }
 function frame(now) {
   const real = (now - last) / 1000, dt = Math.min(.05, real); last = now
-  if (mode && $('#places').hidden) { input(); mode.update(dt, inp); inp.lookX = inp.lookY = 0; if (mode) { if (mode instanceof Park && !mode.on) mini(); gl.render(mode.scene, mode.cam); slow = real > .03 && real < .2 ? slow + 1 : Math.max(0, slow - 2); if (slow > 90 && dpr > .8) { dpr = Math.max(.8, dpr * .8); slow = 0; fit() } } }
+  if (mode && $('#places').hidden) { input(); mode.update(dt, inp); inp.lookX = inp.lookY = 0; if (mode) { if (mode instanceof Park && !mode.on) mini(); gl.render(mode.scene, mode.cam); pace(real) } }
 }
 Object.assign(window, { G, travel, enter, step(n = 60, go) { if (go !== undefined) held.go = go; for (let i = 0; i < n && mode; i++) { input(); mode.update(1 / 60, inp) } if (mode) gl.render(mode.scene, mode.cam) } })
 try {
@@ -119,6 +125,8 @@ try {
   const card = (t, sub, bg, f) => { const b = document.createElement('button'); b.className = 'trip'; b.style.background = bg; b.textContent = t; const s = document.createElement('small'); s.textContent = sub; b.append(s); b.onclick = f; $('#trips').append(b) }
   card('Train to Disneyland', 'From Sunny Bay, one stop', '#b92d79', () => travel('DIS', 'SUN')); card('Train to Ocean Park', 'From Admiralty, one stop', '#1a6f9e', () => travel('OCP', 'ADM')); card('Play in Disneyland', 'Skip the train', '#6b4aa0', () => enter('disney')); card('Play in Ocean Park', 'Skip the train', '#1f7a4d', () => enter('ocean'))
   home(); gl.setAnimationLoop(frame)
+  const back = JSON.parse(sessionStorage.getItem('back')); sessionStorage.removeItem('back')      // just switched to light graphics: carry on from the same place
+  if (back?.length > 3) enter(back[0]).then(() => { if (mode) { const [, x, z, yaw] = back, p = mode.me.position; p.set(x, mode.height(x, z), z); mode.yaw = yaw; G.toast('Lighter graphics are on, so it runs smoother', 4000) } }); else if (back) { legs = back[1]; play(() => new Train(G, legs[0])) }
   // Keep a copy for playing without internet. Not on localhost, where it would hide new changes (add ?offline to try it there).
   if (navigator.serviceWorker && (!/^(localhost|127\.)/.test(location.hostname) || location.search === '?offline')) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => { $('#offline').textContent = 'Saved on this device: you can play without internet.' }).catch(e => console.warn('No offline copy', e))
 } catch (e) { console.error(e); $('#load').textContent = 'The map files did not load. Start the game with “npm start”, then reload.' }

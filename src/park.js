@@ -1,5 +1,5 @@
 // Walking round a theme park laid out from the real map.
-import { THREE, part, lambert, hash, clamp, dispose, sky, sign, person } from './world.js'
+import { THREE, LITE, thin, part, lambert, hash, clamp, dispose, sky, sign, person } from './world.js'
 import { dome, trees, collapse } from './nature.js'
 import { takePavilions, F as FOUNTAIN } from './plaza.js'
 import { takeStation, STATION, BOARD, railLand, inTunnel, noTree } from './station.js'
@@ -25,15 +25,15 @@ const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 2; i
 export class Park {
   constructor(G, key, data) {
     Object.assign(this, { G, key, d: data, v: 0, yaw: 0, pitch: .28, zoom: 9, t: 0, face: 0 }); const d = data
-    this.W = (d.w - 1) * d.step; this.H = (d.h - 1) * d.step; this.scene = new THREE.Scene(); const S = this.light = sky(this.scene, 3200); this.cam = new THREE.PerspectiveCamera(60, 1, .2, 6000)
-    Object.assign(S.sun, { castShadow: true }); S.hemi.intensity = 1.25; S.sun.intensity = 3.4; S.sun.shadow.mapSize.set(2048, 2048); const c = S.sun.shadow.camera; c.left = c.bottom = -70; c.right = c.top = 70; c.near = 10; c.far = 400; S.sun.shadow.bias = -.0006; S.sun.shadow.normalBias = .4
+    this.W = (d.w - 1) * d.step; this.H = (d.h - 1) * d.step; this.scene = new THREE.Scene(); const S = this.light = sky(this.scene, 3200); this.cam = new THREE.PerspectiveCamera(60, 1, .2, LITE ? 950 : 6000); this.haze = LITE ? [250, 900] : [1100, 3200]; [this.scene.fog.near, this.scene.fog.far] = this.haze; this.glow = LITE ? 2.1 : 1.25
+    Object.assign(S.sun, { castShadow: !LITE }); S.hemi.intensity = this.glow; S.sun.intensity = 3.4; S.sun.shadow.mapSize.set(2048, 2048); const c = S.sun.shadow.camera; c.left = c.bottom = -70; c.right = c.top = 70; c.near = 10; c.far = 400; S.sun.shadow.bias = -.0006; S.sun.shadow.normalBias = .4
     this.dome = dome(this.scene); this.scene.fog.color.set('#b4d0e4'); this.sun = key === 'disney' ? new THREE.Vector3(78, 105, -45) : new THREE.Vector3(60, 110, 45); this.dome.material.uniforms.sun.value.copy(this.sun).normalize()
-    if (G.gl) { const p = new THREE.PMREMGenerator(G.gl), q = new THREE.Scene(); dome(q); this.env = p.fromScene(q, 0, .1, 10); this.scene.environment = this.env.texture; this.scene.environmentIntensity = .55; dispose(q); p.dispose() }
+    if (G.gl && !LITE) { const p = new THREE.PMREMGenerator(G.gl), q = new THREE.Scene(); dome(q); this.env = p.fromScene(q, 0, .1, 10); this.scene.environment = this.env.texture; this.scene.environmentIntensity = .55; dispose(q); p.dispose() }
     if (key === 'disney') d.exit = DOOR; else { takeOcean(d); takePanda(d) }
     this.world = new THREE.Group(); this.scene.add(this.world); this.land = (x, z) => this.height(x, z)
     this.tidy(); this.ground(); this.houses(); this.trees(); if (key === 'ocean') { walkOcean(this); walkPanda(this) } this.attractions(); this.crowd(); if (key === 'disney') this.gate = entrance(this); else { this.front = oceanGate(this); this.pandas = pandaPark(this) }
-    const out = new THREE.Group(); out.position.set(-d.cx, 0, -d.cz); this.world.add(out); this.city = G.city.view(out, { far: 2200, hole: [d.cx - this.W / 2, d.cz - this.H / 2, d.cx + this.W / 2, d.cz + this.H / 2] }); this.city.update(d.cx, d.cz, 400)
-    this.me = this.person(G.save.shirt || '#ff5d6c', 1); this.scene.add(this.me); const e = this.free(d.exit[0], d.exit[1]); this.me.position.set(e[0], 0, e[1]); const gate = this.spots.find(s => s.exit); const open = a => { let k = 2; while (k < 40 && !this.wall(e[0] + Math.sin(a) * k, e[1] + Math.cos(a) * k)) k++; return k }; this.yaw = [...Array(16).keys()].map(i => i * Math.PI / 8).sort((a, b) => 4 * Math.min(open(b), 14) + Math.min(open(b + Math.PI), 40) - 4 * Math.min(open(a), 14) - Math.min(open(a + Math.PI), 40))[0]; this.fx = []
+    const out = new THREE.Group(); out.position.set(-d.cx, 0, -d.cz); this.world.add(out); this.city = G.city.view(out, { far: LITE ? 900 : 2200, hole: [d.cx - this.W / 2, d.cz - this.H / 2, d.cx + this.W / 2, d.cz + this.H / 2] }); this.city.update(d.cx, d.cz, 400)
+    this.me = this.person(G.save.shirt || '#ff5d6c', 1); this.scene.add(this.me); if (LITE) { const s = new THREE.Mesh(new THREE.CircleGeometry(.55, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: .28, depthWrite: false })); s.position.y = .06; this.me.add(s) } const e = this.free(d.exit[0], d.exit[1]); this.me.position.set(e[0], 0, e[1]); const gate = this.spots.find(s => s.exit); const open = a => { let k = 2; while (k < 40 && !this.wall(e[0] + Math.sin(a) * k, e[1] + Math.cos(a) * k)) k++; return k }; this.yaw = [...Array(16).keys()].map(i => i * Math.PI / 8).sort((a, b) => 4 * Math.min(open(b), 14) + Math.min(open(b + Math.PI), 40) - 4 * Math.min(open(a), 14) - Math.min(open(a + Math.PI), 40))[0]; this.fx = []
     if (this.gate) { this.me.position.set(START[0], 9, START[1]); this.yaw = Math.PI; this.face = Math.PI; this.pitch = .03; this.zoom = 8 } else { this.me.position.set(SEA[0], TOP, SEA[1]); this.yaw = this.face = YAW; this.pitch = .03; this.zoom = 8 }
   }
   height(x, z) {
@@ -51,7 +51,7 @@ export class Park {
     const c = d.spots.find(s => /Castle/.test(s.n)); if (c) { const [x, z] = c.p; d.buildings = d.buildings.filter(b => !/Castle/.test(b.n) && !inPoly(b.p, x, z)); d.buildings.push({ n: 'Castle', k: 'yes', h: 30, p: [x - 14, z - 9, x + 14, z - 9, x + 14, z + 9, x - 14, z + 9, x - 14, z - 9] }) }
   }
   ground() {
-    const { d, W, H } = this, k = Math.min(3, 4096 / Math.max(W, H)), c = document.createElement('canvas'); c.width = W * k; c.height = H * k
+    const { d, W, H } = this, k = Math.min(3, (LITE ? 1600 : 4096) / Math.max(W, H)), c = document.createElement('canvas'); c.width = W * k; c.height = H * k
     const m = document.createElement('canvas'); m.width = W; m.height = H          // 1 m walking map: white = can walk
     const g = c.getContext('2d'), q = m.getContext('2d', { willReadFrequently: true }), pal = { water: '#4aa3bd', wood: '#557d3d', grass: '#7fa851', sand: '#ecd9a0', flower: '#f0a0b8', plaza: '#ecd8bd', parking: '#b9bbb8' }
     g.scale(k, k); for (const a of [g, q]) a.translate(W / 2, H / 2)
@@ -66,14 +66,14 @@ export class Park {
     for (const l of d.lines) { poly(q, l.p); q.strokeStyle = '#fff'; q.lineWidth = l.k === 'road' ? 7 : 4; q.stroke() }
     { const c = d.buildings.find(b => b.n === 'Castle'); if (c) { poly(q, c.p, 1); q.fillStyle = '#000'; q.fill() } }
     this.mask = q.getImageData(0, 0, m.width, m.height).data; this.mw = m.width; this.mh = m.height; this.map = c; this.mapk = k
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = LITE ? 2 : 8
     const geo = new THREE.PlaneGeometry(W, H, d.w - 1, d.h - 1).rotateX(-Math.PI / 2), p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const e = i % d.w === 0 || i % d.w === d.w - 1 || i < d.w || i >= p.count - d.w; p.setY(i, e ? -12 : this.river && p.getX(i) > X0 + 1 && p.getX(i) < X1 - 1 && p.getZ(i) > Z0 + 1 && p.getZ(i) < Z1 - 1 ? d.heights[i] / 10 - 8 : d.heights[i] < 6 ? -3 : d.heights[i] / 10) } geo.computeVertexNormals()
     const mat = new THREE.MeshLambertMaterial({ map: t }); mat.onBeforeCompile = s => {      // fine grain, so the ground is not one flat colour up close
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = position.xz;')
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec2 vG; float gh(vec2 p){ p = mod(p, 511.); return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       float gn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(gh(i), gh(i+vec2(1,0)), f.x), mix(gh(i+vec2(0,1)), gh(i+vec2(1,1)), f.x), f.y); }`)
-        .replace('#include <map_fragment>', '#include <map_fragment>\nfloat near = clamp(1.3 - fwidth(vG.x + vG.y) * 9., 0., 1.); diffuseColor.rgb *= .8 + .24 * gn(vG * .13) + .16 * gn(vG * .9) + near * .3 * (gn(mat2(.8, .6, -.6, .8) * vG * 7.) - .5);')
+        .replace('#include <map_fragment>', `#include <map_fragment>\nfloat near = clamp(1.3 - fwidth(vG.x + vG.y) * 9., 0., 1.); diffuseColor.rgb *= .8 + .24 * gn(vG * .13)${LITE ? '' : ' + .16 * gn(vG * .9) + near * .3 * (gn(mat2(.8, .6, -.6, .8) * vG * 7.) - .5)'};`)
     }; const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; this.world.add(mesh); if (this.river) this.world.add(fineGround(this.river, mat, W, H))
   }
   ok(x, z) { const i = Math.round(x + this.W / 2), j = Math.round(z + this.H / 2); return i > 8 && j > 8 && i < this.mw - 8 && j < this.mh - 8 && this.mask[(j * this.mw + i) * 4] > 128 && this.height(x, z) > .7 }
@@ -131,7 +131,7 @@ export class Park {
   }
   person(...a) { return person(...a) }
   crowd() {
-    const n = 220, ways = this.d.lines.filter(l => l.k === 'path' && l.p.length > 5), g = this.person('#ffffff', 1, 10), mats = new Map(); this.folk = []
+    const n = LITE ? 90 : 220, ways = this.d.lines.filter(l => l.k === 'path' && l.p.length > 5), g = this.person('#ffffff', 1, 10), mats = new Map(); this.folk = []
     g.traverse(o => { if (o.isMesh) { const k = o.material.color.getHexString(); mats.has(k) || mats.set(k, o.material); o.material = mats.get(k) } }); this.shirt = mats.get('ffffff')
     for (let i = 0; i < n && ways.length; i++) { const l = ways[Math.floor(hash(i * 1.7) * ways.length)].p; this.folk.push({ p: l, k: 0, t: hash(i), v: .8 + hash(i + 3) * .7, w: 1, off: hash(i + 7) * 2 - 1, s: hash(i + 9) < .35 ? .66 : 1, c: new THREE.Color().setHSL(hash(i + 2), .25 + hash(i + 4) * .4, .35 + hash(i + 6) * .5) }) }
     this.bodies = collapse(g).children.map(m => { const q = new THREE.InstancedMesh(m.geometry, m.material, n); q.castShadow = true; q.frustumCulled = false; this.world.add(q); return q })
@@ -140,7 +140,7 @@ export class Park {
     const o = new THREE.Object3D(), cam = this.cam.position; let m = 0      // only people within 160 m are drawn
     for (const [i, f] of this.folk.entries()) {
       const a = f.k * 2, b = (f.k + f.w) * 2, L = Math.hypot(f.p[b] - f.p[a], f.p[b + 1] - f.p[a + 1]) || 1; f.t += f.v * dt / L; if (f.t >= 1) { f.t = 0; f.k += f.w; if (f.k + f.w < 0 || (f.k + f.w) * 2 >= f.p.length) f.w *= -1; continue }
-      const dx = (f.p[b] - f.p[a]) / L, dz = (f.p[b + 1] - f.p[a + 1]) / L, x = f.p[a] + dx * L * f.t - dz * f.off, z = f.p[a + 1] + dz * L * f.t + dx * f.off; if (Math.hypot(x - cam.x, z - cam.z) > 160) continue
+      const dx = (f.p[b] - f.p[a]) / L, dz = (f.p[b + 1] - f.p[a + 1]) / L, x = f.p[a] + dx * L * f.t - dz * f.off, z = f.p[a + 1] + dz * L * f.t + dx * f.off; if (Math.hypot(x - cam.x, z - cam.z) > (LITE ? 80 : 160)) continue
       o.position.set(x, this.height(x, z) + Math.abs(Math.sin(this.t * 6 + i)) * .04, z); o.rotation.set(0, Math.atan2(-dx, -dz), Math.sin(this.t * 6 + i) * .03); o.scale.setScalar(f.s); o.updateMatrix(); for (const q of this.bodies) { q.setMatrixAt(m, o.matrix); if (q.material === this.shirt) q.setColorAt(m, f.c) } m++
     }
     for (const q of this.bodies) { q.count = m; q.instanceMatrix.needsUpdate = true; if (q.instanceColor) q.instanceColor.needsUpdate = true }
@@ -155,7 +155,7 @@ export class Park {
   }
   stamp(s) { const id = s.id || s.n, new_ = this.G.stamp(this.key, id, this.goal.length); if (new_) this.burst(s.x, s.y + 3, s.z, 60, 7); this.G.say(s.n.replace(/\(.*/, ''), s.zh) }
   off() {
-    const s = this.on; if (!s) return; this.on = null; if (s.ride.indoor) { this.world.visible = true; s.ride.group.visible = false } this.scene.background.set('#a9dcf2'); this.scene.fog.near = 1100; this.scene.fog.far = 3200; this.me.visible = true
+    const s = this.on; if (!s) return; this.on = null; if (s.ride.indoor) { this.world.visible = true; s.ride.group.visible = false } this.scene.background.set('#a9dcf2'); [this.scene.fog.near, this.scene.fog.far] = this.haze; this.me.visible = true
     const to = s.ride.transit && this.finished ? this.spots.find(q => q.ride === s.ride && q.end !== s.end) : s; this.finished = false; this.goTo(to); if (s.ride.kind === 'coaster') s.ride.start(); this.G.rumble(0); this.G.hud()
   }
   goTo(s) { if (this.on) return; const [x, z] = this.free(s.x + 2.5, s.z + 2.5); this.me.position.set(x, this.height(x, z), z); this.yaw = Math.atan2(x - s.x, z - s.z) }
@@ -166,7 +166,7 @@ export class Park {
     this.t += dt; const { me, cam, G } = this, p = me.position
     for (const r of this.rides) if (!this.on || this.on.ride !== r) r.update(dt, false)
     this.fx = this.fx.filter(f => { f.t += dt; const a = f.m.geometry.attributes.position; for (let i = 0; i < f.q.length; i++) { a.array[i] += f.q[i] * dt; f.q[i] *= 1 - dt * .9; if (i % 3 === 1) f.q[i] -= 5 * dt } a.needsUpdate = true; f.m.material.opacity = Math.max(0, 1 - f.t / 2.4); if (f.t > 2.4) { dispose(f.m); return false } return true })
-    if (this.night > 0) { this.night -= dt; const k = clamp(Math.min(22 - this.night, this.night) / 2, 0, 1); this.dome.material.uniforms.night.value = k; this.scene.fog.color.set('#b4d0e4').lerp(new THREE.Color('#0d1434'), k); this.scene.environmentIntensity = .55 - .45 * k; this.light.sun.intensity = 3.4 - 3.1 * k; this.light.hemi.intensity = 1.25 - .5 * k; this.boom -= dt; const s = this.spots.find(s => s.show); if (k >= 1 && this.boom < 0) { this.boom = .35 + Math.random() * .4; this.burst(s.x + (Math.random() - .5) * 60, s.y + 50 + Math.random() * 22, s.z + (Math.random() - .5) * 40, 130, 22); G.sound('boom') } }
+    if (this.night > 0) { this.night -= dt; const k = clamp(Math.min(22 - this.night, this.night) / 2, 0, 1); this.dome.material.uniforms.night.value = k; this.scene.fog.color.set('#b4d0e4').lerp(new THREE.Color('#0d1434'), k); this.scene.environmentIntensity = .55 - .45 * k; this.light.sun.intensity = 3.4 - 3.1 * k; this.light.hemi.intensity = this.glow * (1 - .4 * k); this.boom -= dt; const s = this.spots.find(s => s.show); if (k >= 1 && this.boom < 0) { this.boom = .35 + Math.random() * .4; this.burst(s.x + (Math.random() - .5) * 60, s.y + 50 + Math.random() * 22, s.z + (Math.random() - .5) * 40, 130, 22); G.sound('boom') } }
     if (this.on) {
       const r = this.on.ride, end = r.update(dt, true); this.look[0] -= inp.lookX * .005; this.look[1] = clamp(this.look[1] - inp.lookY * .004, -1.1, 1.1); if (!inp.looking) this.look[1] *= 1 - Math.min(1, dt)
       r.eye.updateWorldMatrix(true, false); r.eye.getWorldPosition(cam.position); r.eye.getWorldQuaternion(cam.quaternion)
@@ -181,6 +181,7 @@ export class Park {
       const n = this.nearest(); if (n !== this.near) { this.near = n; G.hud() } this.light.sun.target.position.copy(p)
     }
     this.light.sun.position.copy(this.light.sun.target.position).add(this.sun); this.dome.visible = !(this.on && (this.on.ride.dark || this.on.ride.indoor)); this.dome.material.uniforms.t.value = this.t; this.gate?.update(this.t, cam.position); this.front?.update(this.t, cam.position); this.pandas?.update(this.t, cam.position); if (this.world.visible) this.jungle?.update(dt, cam.position); G.music(!this.gate ? 0 : this.on && /Small World/.test(this.on.n) ? .6 : this.on?.ride.indoor ? 0 : this.on ? musicAt(cam.position.x, cam.position.z) : musicAt(p.x, p.z)); this.walkers(dt)
+    if (LITE && this.world.visible && !(this.t < this.sift)) { this.sift = this.t + .4; thin(this.world, cam.position) }
     for (const s of this.spots) { const far = Math.hypot(s.x - cam.position.x, s.z - cam.position.z); s.mark.visible = far < 420; s.tag.material.depthTest = far > 45 || /Disneyland Railroad/.test(s.n); s.herd?.forEach((a, i) => { a.happy = Math.max(0, (a.happy || 0) - dt); if (!s.mark.visible) return; const w = this.t * .4 + i * 2; a.position.x = a.home[0] + Math.sin(w) * 1.6; a.position.z = a.home[1] + Math.cos(w * .8) * 1.6; a.rotation.y = a.happy ? Math.atan2(a.position.x - p.x, a.position.z - p.z) : Math.atan2(-Math.cos(w), Math.sin(w * .8)); a.position.y = this.height(a.position.x, a.position.z) + (a.happy ? Math.abs(Math.sin(this.t * 8 + i)) * .8 : 0) }) }
   }
   dispose() { this.city.dispose(); this.env?.dispose(); dispose(this.scene); this.G.rumble(0); this.G.music(0) }
